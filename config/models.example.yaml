@@ -77,5 +77,62 @@ profiles:
     max_tokens: 4096
     extra_body: {reasoning_effort: low}
 
+  # ---- frontier panel for the publishing study (pre-registered in docs/PUBLISHING_PREREG.md) ----
+  # Hosted APIs. Keys go in the git-ignored .env file (see .env.example), never here.
+  # Prices are US dollars per million tokens, taken from public price lists in November 2026:
+  # check them on each provider's own pricing page before a run and update them here.
+  # Thinking/reasoning is off for the main runs, as for the open models.
+  # Run `python scripts/check_providers.py` first: one tiny request per profile, which shows any
+  # wrong model id or rejected parameter with the provider's own message, before money is spent.
+  fable52:                    # Anthropic Claude Fable 5.2
+    provider: anthropic
+    base_url: https://api.anthropic.com/v1
+    api_key: ${ANTHROPIC_API_KEY}
+    model: claude-fable-5-2
+    temperature: 0.7
+    max_tokens: 2048
+    price_in: 8.0
+    price_out: 40.0
+    budget_usd: 180          # about $120 of it is covered by existing Claude API credit
+
+  gpt61_sol:                  # OpenAI GPT-6.1 Sol (GPT-6 Astra is $10 / $50, above the budget)
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
+    model: gpt-6.1-sol
+    temperature: 0.7
+    max_tokens: 2048
+    max_tokens_field: max_completion_tokens
+    drop_params: [seed]
+    price_in: 2.0
+    price_out: 10.0
+    budget_usd: 50
+
+  gemini4_carbon:             # Google Gemini 4 Carbon, through Google's OpenAI-compatible endpoint.
+                              # Price rises to $4 / $20 on 1 December 2026: run before then.
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key: ${GEMINI_API_KEY}
+    model: gemini-4-carbon
+    temperature: 0.7
+    max_tokens: 2048
+    drop_params: [seed]
+    price_in: 2.0
+    price_out: 10.0
+    budget_usd: 50
+
+  deepseek_v4_pro:            # DeepSeek V4-Pro (1.6T total, 49B active; open weights, MIT).
+                              # Off-peak hours are half price; the ledger counts the peak price.
+    base_url: https://api.deepseek.com/v1
+    api_key: ${DEEPSEEK_API_KEY}
+    model: deepseek-v4-pro
+    temperature: 0.7
+    max_tokens: 2048
+    price_in: 1.32
+    price_out: 3.96
+    budget_usd: 35
+
+# Overall spending cap over every paid profile (US dollars). MACS_BUDGET_USD overrides it.
+# Planned spend is about $300 (docs/PUBLISHING_PREREG.md, section 7).
+budget_usd: 320
+
 seed: 20260921
 cache_dir: data/cache

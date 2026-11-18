@@ -1,0 +1,184 @@
+# Pre-registration: publishing study (frontier models, mixed-lab teams, measurement tool)
+
+Registered 18 November 2026, before any frontier-model session, reference sample or judge call.
+Later changes are added as dated amendments at the end and never edit the text above them.
+
+Working title of the paper: **MACS: Measuring Creative Exploration in Code Generation from Traces,
+with Frontier and Multi-Agent Evidence.**
+
+## 0. Relation to the university submission
+
+The university submission (tag `dissertation-submission-v1.0`) is frozen and is not changed by this
+study. This study runs on the `publishing` branch. It reuses the eight open-model results of the
+submission unchanged (12,909 sessions) and adds new data from hosted frontier models.
+
+**No human participants.** This study collects no data from people and uses none: the human rating
+study of the submission is not part of it. All judgements other than the automatic measures come
+from AI models.
+
+## 1. Questions
+
+- **P1 Measurement tool.** Does the trace-based instrument (solution families, model-relative
+  novelty, correct-and-novel rate) give consistent conclusions on frontier models, and does a
+  shared fixed reference rank models and conditions consistently with each model's own reference?
+- **P2 Frontier replication.** On frontier models, does a studio explore more distinct and more
+  correct-and-novel solutions than a tutor, and does the advantage survive the compute-matched (S)
+  and prompt-matched (P) baselines?
+- **P3 Facilitator.** Does the convergence-detecting Facilitator add solution families where ideas
+  can converge (E versus E-minus) on frontier models?
+- **P4 Mixed-lab teams.** Does a studio whose roles are played by models from different labs explore
+  more than single-lab studios?
+- **P5 Exploration economics.** What do tokens and US dollars buy in new correct solution families
+  for sampling, one diversity prompt, single-lab studios, mixed-lab studios and thinking mode?
+- **P6 AI judges.** How position-consistent are frontier AI judges when asked which of two correct
+  solutions is more original or more creative, how far do they agree with each other, and how far
+  with the automatic novelty measure?
+- **P7 Diversity across size, generation and lab.** How do families and the correct-and-novel rate
+  vary across the 12 models (Qwen3.5 9B, 27B, 122B; Gemma 3 versus Gemma 4; open versus frontier),
+  as a check for diversity collapse?
+
+## 2. Models
+
+| Profile | Model | Lab | Price per 1M tokens (in / out, USD) |
+|---|---|---|---|
+| `fable52` | Claude Fable 5.2 | Anthropic | 8.00 / 40.00 |
+| `gpt61_sol` | GPT-6.1 Sol | OpenAI | 2.00 / 10.00 |
+| `gemini4_carbon` | Gemini 4 Carbon | Google | 2.00 / 10.00 (4 / 20 from 1 Dec 2026) |
+| `deepseek_v4_pro` | DeepSeek V4-Pro (1.6T total, 49B active, open weights) | DeepSeek | 1.32 / 3.96 |
+
+Prices are from public price lists on 18 November 2026 and are checked against each provider's page
+before the first run. GPT-6 Astra ($10 / $50) is not used because the full design on it would exceed
+the budget; GPT-6.1 Sol is OpenAI's current mid-tier flagship. Model ids are confirmed with
+`scripts/check_providers.py`; the served model id returned by the API is recorded in every cache entry.
+
+Settings, as for the open models: agent temperature 0.7, maximum 2,048 output tokens per call,
+**thinking or reasoning off** for the main runs (no thinking parameter for Anthropic; the lowest
+reasoning setting the OpenAI and Google endpoints accept, recorded in the profile). The orchestrator,
+prompts, token ceiling (40,000), sandbox limits and analysis code are unchanged from the submission.
+
+## 3. Design
+
+### 3.1 Main frontier design (each of the four models)
+
+Conditions, all with six simulated learners so that every comparison is like for like:
+
+| Condition | Solver |
+|---|---|
+| C | tutor |
+| D | studio with Facilitator, Innovator told to differ |
+| E, E-minus | studio with a neutral Innovator, Facilitator on and off |
+| S | tutor resampled to the studio's token budget (17,000 tokens) |
+| P | one prompt for five different approaches |
+
+Tasks: the same 27 tasks (24 main, 3 EvoEval contamination tasks). Seeds: 1, 2, 3.
+6 conditions × 27 tasks × 3 seeds = **486 sessions per model**, 1,944 in total.
+
+Conditions A, B, C4, D4 and D-minus are not run on frontier models: the learner factor made no
+difference on any of the eight open models, and the Facilitator ablation in the told-to-differ studio
+was idle on all eight.
+
+**Run order.** Seed 1 for every task and condition, then seed 2, then seed 3, so that if a spending
+cap is reached the completed data stay balanced across conditions. Gemini 4 Carbon runs first, before
+its price change on 1 December 2026.
+
+### 3.2 References
+
+For every task and frontier model, 100 solutions from a plain tutor at temperature 0.7, with seeds
+that never overlap session seeds, frozen before that model's sessions are analysed. Batch APIs are
+used where the provider offers them (each sample is independent).
+
+### 3.3 Mixed-lab studio
+
+Condition D with roles assigned across labs: Innovator Claude Fable 5.2, Engineer GPT-6.1 Sol,
+Critic Gemini 4 Carbon, simulated learners DeepSeek V4-Pro. The Verifier runs code and the Facilitator
+uses UniXcoder, as before. 27 tasks × 3 seeds = 81 sessions. Novelty is scored against each of the
+four single-model references and against the shared reference (3.6); the primary comparison uses
+the shared reference.
+
+### 3.4 Thinking subset
+
+DeepSeek V4-Pro with thinking on, conditions C and D, 27 tasks × 3 seeds = 162 sessions, scored
+against the DeepSeek V4-Pro reference (thinking off).
+
+### 3.5 AI judges
+
+Claude Fable 5.2, GPT-6.1 Sol and Gemini 4 Carbon answer the same 60 pairs of correct solutions used
+in the submission (which takes the more original approach, which is the more creative solution),
+each pair in both orders (A and B swapped), at temperature 0. A choice counts only when both orders
+agree. The pairs are code only; no human answers are used or shown.
+
+### 3.6 Shared fixed reference
+
+For each task, the shared reference is the union of the eight open models' frozen reference sets
+(up to 800 solutions per task), fixed on 18 November 2026 before any frontier output exists. Novelty
+against the shared reference measures how unusual a solution is relative to ordinary output across
+many models, alongside the model-relative novelty of the main analysis.
+
+## 4. Outcomes
+
+As in the submission: matched solution families (primary diversity outcome), mean novelty, the
+correct-and-novel rate (primary creativity outcome), pass rate of proposals on held-out tests, and
+tokens. New for this study:
+
+- **Cost per session** in US dollars, from the recorded token counts and the prices in section 2.
+- **Cost per new correct family**: session cost divided by the number of distinct solution families
+  among the session's correct proposals (sessions with none are reported separately).
+- **Judge measures**: share of position-consistent pairs per judge, Fleiss' kappa across the three
+  judges on pairs all three answered consistently, Spearman rho between each judge's choices and the
+  automatic novelty difference.
+- **Reference agreement**: Spearman rho between model and condition rankings under the shared and the
+  own reference.
+
+## 5. Hypotheses and analysis
+
+Per model, the same linear mixed-effects model and contrasts as the submission, on the 24 main tasks.
+Primary contrasts, Holm-corrected as one family of seven per model:
+
+| Contrast | Outcome | Hypothesis |
+|---|---|---|
+| D - C | matched families | H1: positive |
+| D - C | correct-and-novel rate | H2: positive |
+| D - S | matched families | H3: positive (not a compute effect) |
+| D - S | correct-and-novel rate | H4: positive |
+| D - P | matched families | H5: no difference expected (two-sided test, reported with its CI) |
+| D - P | correct-and-novel rate | H6: no difference expected (two-sided) |
+| E - E-minus | matched families | H7: positive |
+
+Across models: DerSimonian and Laird random-effects meta-analysis, reported over the four frontier
+models and over all twelve models, with I² and the number of models agreeing in direction. The
+contamination tasks are analysed separately, as before.
+
+Secondary, unadjusted: mixed-lab D minus the mean of the four single-lab D conditions on matched
+families and the correct-and-novel rate (H8: positive), with each single-lab difference reported;
+thinking on minus off for DeepSeek V4-Pro on C and D; cost per new correct family by condition and
+model; judge measures (no hypothesis on their size; consistency and agreement are reported as
+measured); reference agreement (H9: Spearman rho at least 0.7 between rankings under the shared and
+own references); P7 is descriptive.
+
+## 6. Measurement tool
+
+The pipeline is released as a package interface that scores any set of solutions to a task, with or
+without a trace: families, novelty against an own or shared reference, and the correct-and-novel
+rate. It is demonstrated on the twelve models. Its use as a training-data filter or reward signal is
+shown as an interface with an example only; no model is trained in this study.
+
+## 7. Budget and stopping
+
+Spending caps are enforced by the client before every paid call (`budget_usd` per profile and
+overall, recorded in `data/costs/ledger.jsonl`): Claude Fable 5.2 $180 (about $120 from existing
+API credit), GPT-6.1 Sol $50, Gemini 4 Carbon $50, DeepSeek V4-Pro $35, overall $320. Planned spend
+is about $300. Every profile first passes `scripts/check_providers.py` and a 10-session test run
+(seed 1, five tasks, conditions C and D) whose cost is used to check this estimate before the full
+run. If a cap is reached, the run stops; the completed seeds are analysed and the shortfall is
+reported. Sessions that end without a `completed` or `stopped` record are rerun and never analysed.
+
+## 8. What would change the plan
+
+A provider that rejects the shared settings (temperature, maximum tokens, thinking off) is run with
+the nearest accepted setting, recorded as an amendment before its sessions are analysed. A model that
+cannot produce scoreable code in a condition (as P on Granite 4.2 in the submission) is reported as a
+format failure, not dropped silently.
+
+## Amendments
+
+(none yet)

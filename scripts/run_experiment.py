@@ -18,6 +18,7 @@ session is reported and the batch carries on. Afterwards: python scripts/analyze
 import argparse
 import json
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -105,6 +106,9 @@ def main() -> None:
     ap.add_argument("--sandbox", default="subprocess", choices=["subprocess", "docker"])
     ap.add_argument("--out", default="data/traces")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--workers", type=int, default=1,
+                    help="sessions run at the same time (hosted APIs wait on the network, so 4 to 8 "
+                         "speeds a run up; keep 1 for a local model server)")
     args = ap.parse_args()
 
     tasks = resolve_tasks(args.tasks)
@@ -118,10 +122,10 @@ def main() -> None:
     profiles = [p.strip() for p in args.profile.split(",") if p.strip()]
     for profile in profiles:
         # failed sessions are listed and retried on the next run; they do not stop the other models
-        run_profile(profile, tasks, conditions, seeds, out, args.sandbox, args.dry_run)
+        run_profile(profile, tasks, conditions, seeds, out, args.sandbox, args.dry_run, args.workers)
 
 
-def run_profile(profile, tasks, conditions, seeds, out, sandbox, dry_run) -> list:
+def run_profile(profile, tasks, conditions, seeds, out, sandbox, dry_run, workers: int = 1) -> list:
     model = profile_model(profile)
     done = done_cells(out, model=model)
     plan = [(t, c, s) for t in tasks for s in seeds for c in conditions if (t.id, c, s) not in done]
@@ -141,10 +145,16 @@ def run_profile(profile, tasks, conditions, seeds, out, sandbox, dry_run) -> lis
             raise SystemExit(problem)
 
     client = LLMClient.from_config(profile=profile)
-    from macs.llm.client import server_context_length
+    from macs.llm.client import BudgetExceeded, server_context_length
     need = client.profile.context_length
-    have = server_context_length(client.profile)
-    if have is None:
+    # A hosted API sets its own (large) context window, and probing it would cost money, so
+    # the check is only made for a local or university model server.
+    have = None if client.profile.paid else server_context_length(client.profile)
+    if client.profile.paid:
+        cap = client.profile.budget_usd
+        print(f"hosted model, ${client.profile.price_in}/{client.profile.price_out} per 1M tokens; "
+              f"spent so far ${client.spent_usd(profile):.2f}" + (f" of a ${cap:.2f} cap" if cap is not None else ""))
+    elif have is None:
         print(f"[note] could not read the server's context length; it must be at least {need} tokens.")
     elif have < need:
         raise SystemExit(
@@ -157,34 +167,85 @@ def run_profile(profile, tasks, conditions, seeds, out, sandbox, dry_run) -> lis
     failures = []
     consecutive = 0
     t0 = time.time()
-    for i, (task, cond, seed) in enumerate(plan, start=1):
+    stop = threading.Event()
+    lock = threading.Lock()
+    clients = threading.local()
+
+    def one(i, task, cond, seed):
+        # each worker thread has its own client (its own HTTP connection); the cache and the
+        # cost ledger are files shared by all of them
+        if stop.is_set():
+            return None
+        if workers > 1 and not hasattr(clients, "c"):
+            clients.c = LLMClient.from_config(profile=profile)
+        c = clients.c if workers > 1 else client
         label = f"[{i}/{len(plan)}] {task.id} {cond} seed={seed}"
-        try:
-            path = run_session(task, SessionConfig(condition=cond, seed=seed, sandbox_backend=sandbox),
-                               client, out_dir=out)
-            errors = validate_file(path)
-            end = list(read_trace(path))[-1].get("content", "")
-            print(f"{label}  ok  {end}" + (f"  VALIDATION: {errors[:2]}" if errors else ""))
-            consecutive = 0
-        except KeyboardInterrupt:
-            print("\nstopped by user; re-run the same command to continue")
-            break
-        except Exception as e:  # noqa: BLE001 - one bad session must not kill the batch
-            failures.append((label, repr(e)))
-            print(f"{label}  FAILED  {e!r}")
-            traceback.print_exc(limit=2)
-            consecutive += 1
-            # several failures in a row usually mean the model server is down: wait, then give up
-            # rather than marking every remaining session as failed
-            if consecutive == PAUSE_AFTER:
-                print(f"      {consecutive} failures in a row; waiting {PAUSE_SECONDS}s for the model server ...")
-                time.sleep(PAUSE_SECONDS)
-            elif consecutive >= STOP_AFTER:
-                print(f"\n{consecutive} failures in a row: stopping this model's run. Check the model server "
-                      "(Setup tab), then start the same run again; it continues where it stopped.")
-                break
-        elapsed = time.time() - t0
-        print(f"      elapsed {elapsed/60:.1f} min, about {elapsed / i * (len(plan) - i) / 60:.1f} min left")
+        path = run_session(task, SessionConfig(condition=cond, seed=seed, sandbox_backend=sandbox), c, out_dir=out)
+        errors = validate_file(path)
+        end = list(read_trace(path))[-1].get("content", "")
+        return f"{label}  ok  {end}" + (f"  VALIDATION: {errors[:2]}" if errors else "")
+
+    def report(i, label, result, err):
+        nonlocal consecutive
+        with lock:
+            if err is None:
+                print(result)
+                consecutive = 0
+            else:
+                failures.append((label, repr(err)))
+                print(f"{label}  FAILED  {err!r}")
+                consecutive += 1
+            elapsed = time.time() - t0
+            spent = f", spent ${client.spent_usd(profile):.2f}" if client.profile.paid else ""
+            print(f"      elapsed {elapsed/60:.1f} min, about {elapsed / i * (len(plan) - i) / 60:.1f} min left{spent}")
+
+    jobs = list(enumerate(plan, start=1))
+    try:
+        if workers <= 1:
+            for i, (task, cond, seed) in jobs:
+                label = f"[{i}/{len(plan)}] {task.id} {cond} seed={seed}"
+                try:
+                    report(i, label, one(i, task, cond, seed), None)
+                except BudgetExceeded as e:
+                    print(f"\n{e}\nStopped before spending more. Raise the cap and run the same command to continue.")
+                    break
+                except KeyboardInterrupt:
+                    raise
+                except Exception as e:  # noqa: BLE001 - one bad session must not kill the batch
+                    report(i, label, None, e)
+                    traceback.print_exc(limit=2)
+                    # several failures in a row usually mean the model server is down: wait, then give up
+                    # rather than marking every remaining session as failed
+                    if consecutive == PAUSE_AFTER:
+                        print(f"      {consecutive} failures in a row; waiting {PAUSE_SECONDS}s for the model server ...")
+                        time.sleep(PAUSE_SECONDS)
+                    elif consecutive >= STOP_AFTER:
+                        print(f"\n{consecutive} failures in a row: stopping this model's run. Check the model server "
+                              "(Setup tab), then start the same run again; it continues where it stopped.")
+                        break
+        else:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futs = {pool.submit(one, i, t, c, s): (i, f"[{i}/{len(plan)}] {t.id} {c} seed={s}")
+                        for i, (t, c, s) in jobs}
+                for f in as_completed(futs):
+                    i, label = futs[f]
+                    try:
+                        res = f.result()
+                        if res is not None:
+                            report(i, label, res, None)
+                    except BudgetExceeded as e:
+                        if not stop.is_set():
+                            print(f"\n{e}\nStopping: sessions already started finish, no new ones start.")
+                        stop.set()
+                    except Exception as e:  # noqa: BLE001
+                        report(i, label, None, e)
+                        if consecutive >= STOP_AFTER and not stop.is_set():
+                            print(f"\n{consecutive} failures in a row: stopping this model's run.")
+                            stop.set()
+    except KeyboardInterrupt:
+        stop.set()
+        print("\nstopped by user; re-run the same command to continue")
     if failures:
         print(f"\n{len(failures)} session(s) failed (they will be retried on the next run):")
         for label, err in failures:

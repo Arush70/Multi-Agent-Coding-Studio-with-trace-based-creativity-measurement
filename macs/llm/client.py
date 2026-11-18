@@ -10,7 +10,14 @@ Every model call goes through this client, for two reasons:
   2. One interface for every backend. A local Ollama server, a University GPU server, or any hosted
      API with an OpenAI-compatible endpoint all speak the same protocol; switching between them is a change to
      config/models.yaml, not to the code. Nothing above this module imports 'requests' or
-     knows a URL.
+     knows a URL. Hosted frontier models are supported through `provider`: "openai" (the
+     default; OpenAI, DeepSeek, Google Gemini's OpenAI-compatible endpoint, Ollama, vLLM) and
+     "anthropic" (the Anthropic Messages API).
+
+  3. Cost control. A profile can carry its price per million tokens. Every call that reaches a
+     paid backend is appended to a cost ledger (data/costs/ledger.jsonl), and a spending cap
+     (budget_usd in models.yaml, or the MACS_BUDGET_USD environment variable) stops a run
+     before it can spend more than allowed. Cached answers cost nothing and are never counted.
 """
 from __future__ import annotations
 
@@ -18,6 +25,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,7 +36,25 @@ import yaml
 
 # Matches ${NAME} in the config so an API key can live in an environment variable instead
 # of in the file: models.yaml says ${MY_API_KEY}, never the key itself.
+_LEDGER_LOCK = threading.Lock()  # parallel sessions append to one ledger file
+
 _ENV_RE = re.compile(r"\$\{(\w+)\}")
+
+
+def load_dotenv(path: str | Path) -> None:
+    """Read KEY=VALUE lines from a git-ignored .env file into the environment, without overriding
+    variables that are already set. API keys live there, never in models.yaml or the code."""
+    p = Path(path)
+    if not p.is_file():
+        return
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key, val = key.strip(), val.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = val
 
 
 def _expand_env(value: Any) -> Any:
@@ -52,6 +78,24 @@ class ModelProfile:
     # "Context length" setting). run_experiment checks it before a run; a smaller server context
     # silently cuts long prompts short.
     context_length: int = 8192
+    # Hosted APIs. provider: "openai" (any OpenAI-compatible endpoint) or "anthropic".
+    provider: str = "openai"
+    # Name of the length limit field: newer OpenAI models want "max_completion_tokens".
+    max_tokens_field: str = "max_tokens"
+    # Request fields a backend rejects (for example "seed" or "temperature"); left out of the body.
+    drop_params: list[str] = field(default_factory=list)
+    # US dollars per million tokens (0 = free, for example a local model).
+    price_in: float = 0.0
+    price_out: float = 0.0
+    # Spending cap for this profile alone (US dollars); the config-wide budget_usd still applies.
+    budget_usd: float | None = None
+
+    @property
+    def paid(self) -> bool:
+        return (self.price_in or 0) > 0 or (self.price_out or 0) > 0
+
+    def cost_usd(self, prompt_tokens: int, completion_tokens: int) -> float:
+        return (prompt_tokens * (self.price_in or 0) + completion_tokens * (self.price_out or 0)) / 1e6
 
     @property
     def identity(self) -> dict[str, Any]:
@@ -67,6 +111,8 @@ class ModelProfile:
         if self.extra_body:
             ident["extra_body"] = self.extra_body
         ident["context_length"] = self.context_length
+        if self.provider != "openai":
+            ident["provider"] = self.provider
         return ident
 
 
@@ -79,26 +125,33 @@ class Completion:
     cached: bool          # True = served from disk, no backend call happened
     latency_s: float
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
+    cost_usd: float = 0.0  # what this call cost; 0 for a cached answer or a free backend
 
 
 class LLMClient:
-    def __init__(self, profile: ModelProfile, cache_dir: str | Path = "data/cache", seed: int = 0):
+    def __init__(self, profile: ModelProfile, cache_dir: str | Path = "data/cache", seed: int = 0,
+                 budget_usd: float | None = None, ledger: str | Path | None = None):
         self.profile = profile
         self.seed = seed
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._session = requests.Session()
+        env_cap = os.environ.get("MACS_BUDGET_USD")
+        self.budget_usd = float(env_cap) if env_cap else budget_usd
+        self.ledger = Path(ledger) if ledger else self.cache_dir.parent / "costs" / "ledger.jsonl"
 
     @classmethod
     def from_config(cls, path: str | Path = "config/models.yaml", profile: str | None = None) -> "LLMClient":
         # Reads config/models.yaml (the git-ignored one, not the .example). Pass
         # profile="local" / "deepseek" / ... to pick a backend; omit it and the
         # file's default_profile is used. This is the only place a profile is built.
+        load_dotenv(Path(path).resolve().parent.parent / ".env")
         cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         name = profile or cfg["default_profile"]
         raw = {k: _expand_env(v) for k, v in cfg["profiles"][name].items()}
         prof = ModelProfile(name=name, **raw)
-        return cls(prof, cache_dir=cfg.get("cache_dir", "data/cache"), seed=int(cfg.get("seed", 0)))
+        return cls(prof, cache_dir=cfg.get("cache_dir", "data/cache"), seed=int(cfg.get("seed", 0)),
+                   budget_usd=cfg.get("budget_usd"), ledger=cfg.get("cost_ledger"))
 
     def request_hash(self, messages: list[dict[str, str]], temperature: float, max_tokens: int, seed: int) -> str:
         # The cache key. The revision is part of it, so changing the model version changes
@@ -120,6 +173,8 @@ class LLMClient:
         # without them keep their hashes.
         if self.profile.extra_body:
             payload["extra_body"] = self.profile.extra_body
+        if self.profile.provider != "openai":
+            payload["provider"] = self.profile.provider
         blob = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
         return hashlib.sha256(blob).hexdigest()
 
@@ -158,31 +213,31 @@ class LLMClient:
                 raw=data.get("raw", {}),
             )
 
-        body = {
-            "model": self.profile.model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-            "seed": seed,
-            **self.profile.extra_body,
-        }
-        headers = {"Authorization": f"Bearer {self.profile.api_key}", "Content-Type": "application/json"}
-        url = self.profile.base_url.rstrip("/") + "/chat/completions"
+        self._check_budget()
+        url, headers, body = self._build_request(messages, temperature, max_tokens, seed)
 
-        # Retries with backoff (1s, 2s, 4s). A local server rarely needs this, but a remote
+        # Retries with backoff (1s, 2s, 4s, ...). A local server rarely needs this, but a remote
         # server under load or a flaky network can drop the occasional call, and a long
-        # reference run should not fail on one transient error.
+        # reference run should not fail on one transient error. Rate limits (429) and
+        # "overloaded" answers (529) wait longer, honouring the server's Retry-After header.
+        if self.profile.paid:
+            retries = max(retries, 6)
         last_err: Exception | None = None
         for attempt in range(retries):
             t0 = time.time()
             try:
-                r = self._session.post(url, json=body, headers=headers, timeout=300)
+                r = self._session.post(url, json=body, headers=headers, timeout=600)
                 # A client error (wrong API key, unknown model, bad parameter) will not fix
                 # itself, so it is reported at once with the server's own message instead of
                 # being retried. Rate limits (429) and server errors are retried.
                 code = getattr(r, "status_code", 200)
                 if isinstance(code, int) and 400 <= code < 500 and code != 429:
                     raise _ClientError(f"{code} from {url}: {r.text[:500]}")
+                if code in (429, 529):
+                    wait = _retry_after(r) or min(60, 5 * 2 ** attempt)
+                    last_err = RuntimeError(f"{code} rate limited")
+                    time.sleep(wait)
+                    continue
                 r.raise_for_status()
                 raw = r.json()
                 break
@@ -194,17 +249,21 @@ class LLMClient:
         else:
             raise RuntimeError(f"LLM call failed after {retries} attempts: {last_err}")
 
-        text = _strip_thinking(raw["choices"][0]["message"].get("content") or "")
-        usage = raw.get("usage", {})
+        text, prompt_tokens, completion_tokens = self._parse_response(raw)
+        text = _strip_thinking(text)
+        cost = self.profile.cost_usd(prompt_tokens, completion_tokens)
         comp = Completion(
             text=text,
-            prompt_tokens=int(usage.get("prompt_tokens", 0)),
-            completion_tokens=int(usage.get("completion_tokens", 0)),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             request_hash=h,
             cached=False,
             latency_s=time.time() - t0,
             raw=raw,
+            cost_usd=cost,
         )
+        if self.profile.paid:
+            self._record_cost(h, prompt_tokens, completion_tokens, cost)
         # Write the cache entry. The full raw response and the exact request are stored,
         # not just the text, so any result can be traced to precisely what the model was
         # asked and what it returned.
@@ -218,6 +277,97 @@ class LLMClient:
             "profile": self.profile.identity,
         }, ensure_ascii=False, indent=1))
         return comp
+
+
+    # ------------------------------------------------------------------ provider plumbing
+    def _build_request(self, messages, temperature, max_tokens, seed):
+        p = self.profile
+        if p.provider == "anthropic":
+            system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+            turns: list[dict[str, str]] = []
+            for m in messages:
+                if m["role"] == "system":
+                    continue
+                role = "assistant" if m["role"] == "assistant" else "user"
+                if turns and turns[-1]["role"] == role:      # the API needs alternating turns
+                    turns[-1] = {"role": role, "content": turns[-1]["content"] + "\n\n" + m["content"]}
+                else:
+                    turns.append({"role": role, "content": m["content"]})
+            if not turns or turns[0]["role"] != "user":
+                turns.insert(0, {"role": "user", "content": "(start)"})
+            body: dict[str, Any] = {"model": p.model, "messages": turns, "max_tokens": max_tokens,
+                                    "temperature": temperature, **p.extra_body}
+            if system:
+                body["system"] = system
+            for k in p.drop_params:
+                body.pop(k, None)
+            headers = {"x-api-key": p.api_key, "anthropic-version": "2023-06-01",
+                       "content-type": "application/json"}
+            base = p.base_url.rstrip("/") or "https://api.anthropic.com/v1"
+            return base + "/messages", headers, body
+        body = {"model": p.model, "messages": messages, "temperature": temperature,
+                p.max_tokens_field: max_tokens, "seed": seed, **p.extra_body}
+        for k in p.drop_params:
+            body.pop(k, None)
+        headers = {"Authorization": f"Bearer {p.api_key}", "Content-Type": "application/json"}
+        return p.base_url.rstrip("/") + "/chat/completions", headers, body
+
+    def _parse_response(self, raw: dict[str, Any]) -> tuple[str, int, int]:
+        if self.profile.provider == "anthropic":
+            text = "".join(b.get("text", "") for b in raw.get("content", []) if b.get("type") == "text")
+            u = raw.get("usage", {})
+            prompt = int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0) or 0) \
+                + int(u.get("cache_creation_input_tokens", 0) or 0)
+            return text, prompt, int(u.get("output_tokens", 0))
+        msg = raw["choices"][0]["message"]
+        u = raw.get("usage", {})
+        return msg.get("content") or "", int(u.get("prompt_tokens", 0)), int(u.get("completion_tokens", 0))
+
+    # ------------------------------------------------------------------ cost ledger and cap
+    def spent_usd(self, profile: str | None = None) -> float:
+        """Total recorded spend in the ledger, over every profile or for one profile."""
+        if not self.ledger.exists():
+            return 0.0
+        total = 0.0
+        for line in self.ledger.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if profile is None or row.get("profile") == profile:
+                total += float(row.get("cost_usd", 0) or 0)
+        return total
+
+    def _check_budget(self) -> None:
+        if not self.profile.paid:
+            return
+        if self.budget_usd is not None and self.spent_usd() >= self.budget_usd:
+            raise BudgetExceeded(f"overall spending cap of ${self.budget_usd:.2f} reached "
+                                 f"(ledger {self.ledger}); raise budget_usd to continue")
+        cap = self.profile.budget_usd
+        if cap is not None and self.spent_usd(self.profile.name) >= cap:
+            raise BudgetExceeded(f"cap of ${cap:.2f} for profile '{self.profile.name}' reached; "
+                                 "raise its budget_usd to continue")
+
+    def _record_cost(self, h: str, prompt_tokens: int, completion_tokens: int, cost: float) -> None:
+        self.ledger.parent.mkdir(parents=True, exist_ok=True)
+        with _LEDGER_LOCK, self.ledger.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "profile": self.profile.name,
+                                "model": self.profile.model, "request_hash": h,
+                                "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
+                                "cost_usd": round(cost, 6)}) + "\n")
+
+
+class BudgetExceeded(RuntimeError):
+    """The spending cap in models.yaml (budget_usd) or MACS_BUDGET_USD has been reached."""
+
+
+def _retry_after(r) -> float | None:
+    try:
+        v = r.headers.get("retry-after")
+        return min(120.0, float(v)) if v else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 class _ClientError(Exception):
