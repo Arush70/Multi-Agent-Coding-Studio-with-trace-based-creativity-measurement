@@ -204,6 +204,8 @@ profiles:
     extra_body: {generationConfig: {thinkingConfig: {thinkingLevel: LOW}}}
     price_in: 2.0                            # check Vertex AI pricing; 4 / 20 from 1 December 2026
     price_out: 10.0
+    rate_limit_retries: 20                   # Vertex shares capacity: 429s can last minutes
+    max_wait_s: 120
     budget_usd: 150                          # inside the Google Cloud welcome credit (GBP 225)
 
   mixed_lab:                  # mixed-lab studio: each role from a different lab (P4)

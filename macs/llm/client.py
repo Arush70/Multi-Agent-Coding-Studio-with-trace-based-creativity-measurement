@@ -121,6 +121,10 @@ class ModelProfile:
     # Free daily allowance in tokens (input + output, reset at 00:00 UTC). Profiles that share one
     # allowance name the same free_pool (default: the model). after_free: "pay" continues at the
     # normal price once the day's allowance is used; "wait" sleeps until the next UTC day.
+    # How many times a rate-limited (429) or overloaded (529) call is retried, waiting up to
+    # max_wait_s between tries. Shared-capacity backends (Vertex AI) can refuse for minutes at a time.
+    rate_limit_retries: int = 6
+    max_wait_s: float = 60.0
     free_tokens_per_day: int = 0
     free_pool: str = ""
     after_free: str = "pay"
@@ -272,6 +276,7 @@ class LLMClient:
         # "overloaded" answers (529) wait longer, honouring the server's Retry-After header.
         if self.profile.paid:
             retries = max(retries, 6)
+        retries = max(retries, int(self.profile.rate_limit_retries or 0))
         last_err: Exception | None = None
         for attempt in range(retries):
             t0 = time.time()
@@ -284,8 +289,8 @@ class LLMClient:
                 if isinstance(code, int) and 400 <= code < 500 and code != 429:
                     raise _ClientError(f"{code} from {url}: {r.text[:500]}")
                 if code in (429, 529):
-                    wait = _retry_after(r) or min(60, 5 * 2 ** attempt)
-                    last_err = RuntimeError(f"{code} rate limited")
+                    wait = _retry_after(r) or min(float(self.profile.max_wait_s or 60), 5 * 2 ** attempt)
+                    last_err = RuntimeError(f"{code} rate limited: {str(getattr(r, 'text', ''))[:300]}")
                     time.sleep(wait)
                     continue
                 r.raise_for_status()
