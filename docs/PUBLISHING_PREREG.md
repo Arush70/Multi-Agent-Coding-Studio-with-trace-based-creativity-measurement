@@ -226,3 +226,10 @@ format failure, not dropped silently.
   tokens are billed as output, so they are counted in its token and cost figures and towards the
   session token ceiling. The share of thinking tokens is reported, so that a session that stops at
   the ceiling earlier because of them can be identified.
+- _2026-11-18_ (after the 10-session test runs, before any analysis): **spending caps from the measured
+  cost.** The Claude Fable 5.2 test run cost $0.20 per tutor session and $0.84 per studio session, so
+  the full Fable design costs about $250 plus about $28 for its references, more than the $180
+  planned. The Fable cap is raised to $270 and the overall cap to $480. The extra spend is covered by
+  API and cloud credit (Anthropic credit arriving on 23 November and 23 December, Google Cloud credit
+  for Gemini), so Fable sessions are run as each credit arrives, seed by seed as section 3.1 orders.
+  No session data had been analysed when this was decided.

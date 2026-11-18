@@ -95,7 +95,7 @@ profiles:
     price_in: 8.0
     price_out: 40.0
     batch: anthropic             # reference sets at half price (build_reference.py --batch)
-    budget_usd: 180          # about $120 of it is covered by existing Claude API credit
+    budget_usd: 270          # measured cost of the full design (test run, 18 Nov); all from Claude API credit
 
   # OpenAI GPT-6.2 Sol (main runs) and GPT-6.2 Astra (AI judge). OpenAI gives organisations that
   # share their API traffic (Settings > Data controls > Sharing) 250,000 free tokens a day on its
@@ -219,7 +219,7 @@ profiles:
 
 # Overall spending cap over every paid profile (US dollars). MACS_BUDGET_USD overrides it.
 # Planned spend is about $300 (docs/PUBLISHING_PREREG.md, section 7).
-budget_usd: 320
+budget_usd: 480
 
 seed: 20260921
 cache_dir: data/cache
