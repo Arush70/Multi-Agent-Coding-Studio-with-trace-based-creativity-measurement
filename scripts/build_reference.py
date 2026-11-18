@@ -23,7 +23,10 @@ Notes:
 """
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # find the macs package without PYTHONPATH
 
 from macs.llm.client import LLMClient
 from macs.tasks.bank import load_task, load_bank

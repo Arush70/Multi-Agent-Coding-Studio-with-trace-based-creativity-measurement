@@ -209,3 +209,9 @@ format failure, not dropped silently.
   GPT-6.2 Astra judges at temperature 1 instead of 0. Judge choices still count only when both orders
   of a pair agree, so position consistency is measured exactly as for the other judges. Comparisons
   of GPT-6.2 Sol with other models report this difference in sampling temperature.
+- _2026-11-18_ (provider check, before any study call): **Claude Fable 5.2 accepts no temperature
+  setting** (the API answers that temperature is deprecated for this model). As section 8 provides,
+  it runs at its default sampling (temperature 1), as GPT-6.2 Sol does, in every part of the design,
+  its references included. Two of the four frontier models (Claude Fable 5.2 and GPT-6.2 Sol) therefore
+  run at temperature 1, and Gemini 4 Carbon and DeepSeek V4-Pro at 0.7 unless their checks show
+  otherwise. Every comparison across models reports the setting each model ran at.
