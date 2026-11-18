@@ -19,6 +19,9 @@ dependencies = [
     "black>=24.0",
 ]
 
+[project.scripts]
+macs-score = "macs.measure:main"      # score any set of solutions to a task (docs/MEASUREMENT_TOOL.md)
+
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "statsmodels>=0.14", "pandas>=2.0", "python-docx>=1.1", "openpyxl>=3.1"]   # statsmodels cross-checks the S8 model
 embed = ["torch", "transformers>=4.40"]

@@ -34,6 +34,9 @@ def main() -> None:
     ap.add_argument("--model", default=None,
                     help="analyse traces from this model only (name or name@revision); default: the "
                          "model of the most recent trace")
+    ap.add_argument("--reference", default="own",
+                    help="novelty yardstick: 'own' (the analysed model's own reference, the main analysis), "
+                         "'shared' (the fixed union of the eight open models' references), or a model id")
     ap.add_argument("--reexecute", action="store_true",
                     help="run every proposal's code again instead of using the verdicts recorded in "
                          "data/results/execution/ (programs near the time limit can then differ by machine)")
@@ -67,9 +70,10 @@ def analyse_one(args, model, out_path) -> None:
     from macs.metrics.reference import load_references
     target = resolve_model(args.traces, model)
     rep = "embed" if args.representation == "unixcoder" else "ast"
-    references = load_references(target, representation=rep) if target else {}
+    ref_model = target if args.reference == "own" else args.reference
+    references = load_references(ref_model, representation=rep) if ref_model else {}
     if target:
-        print(f"model: {target}; reference sets: {len(references)}")
+        print(f"model: {target}; reference: {ref_model}; reference sets: {len(references)}")
 
     sessions, summary, pooled = analyse_dir(args.traces, backend=args.sandbox, references=references,
                                             return_pooled=True, include_legacy=args.include_old,
@@ -98,6 +102,7 @@ def analyse_one(args, model, out_path) -> None:
 
     out = Path(out_path); out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"model": target, "representation": args.representation,
+                               "reference": ref_model,
                                "sessions": sessions, "summary": summary,
                                "pooled_diversity": pooled}, indent=2), encoding="utf-8")
     print(f"\nsaved {out}")

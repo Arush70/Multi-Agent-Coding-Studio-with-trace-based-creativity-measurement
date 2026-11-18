@@ -23,6 +23,13 @@ REFERENCE_ROOT = Path("data/reference")
 # check never changes the main result. Fewer than this -> still usable, but flagged.
 REFERENCE_N = 100
 
+# The shared fixed reference (publishing pre-registration, section 3.6): for each task, the union of
+# the first REFERENCE_N reference solutions of these eight open models, fixed on 18 November 2026
+# before any frontier output existed. Use model=SHARED wherever a model's own reference is accepted.
+SHARED = "shared"
+SHARED_MODELS = ("qwen3.5:27b", "qwen3.5:9b", "qwen3.5:122b", "gpt-oss:120b", "gemma4:31b",
+                 "gemma3:12b", "llama3.1:8b", "granite4.2:8b")
+
 
 def model_slug(model: str) -> str:
     """A folder name for a model id, e.g. 'qwen3.5:9b' -> 'qwen3.5_9b'."""
@@ -59,6 +66,8 @@ def reference_path(task_id: str, model: str | None = None, root: str | Path | No
 def reference_tasks(model: str | None = None, root: str | Path | None = None) -> list[str]:
     """Task ids that have a reference file for `model` (None: the first location)."""
     root = Path(REFERENCE_ROOT if root is None else root)
+    if model == SHARED:
+        return sorted({t for m in SHARED_MODELS for t in reference_tasks(m, root)})
     found = set()
     for f in root.glob("*.jsonl"):
         if model is None or _first_model(f) == model:
@@ -88,7 +97,18 @@ def load_references(model: str | None = None, *, representation: str = "ast", lo
 def load_reference_solutions(task_id: str, root: str | Path | None = None, n: int | None = REFERENCE_N,
                              model: str | None = None) -> list[str]:
     """Return the code strings saved for this task (one per reference sample), the first `n`
-    by seed order (n=None -> all of them)."""
+    by seed order (n=None -> all of them). model=SHARED gives the shared fixed reference: the first
+    `n` of each of SHARED_MODELS, concatenated in that order."""
+    if model == SHARED:
+        out: list[str] = []
+        for m in SHARED_MODELS:
+            try:
+                out += load_reference_solutions(task_id, root, n=n, model=m)
+            except FileNotFoundError:
+                continue
+        if not out:
+            raise FileNotFoundError(f"no shared reference for {task_id}: no open-model reference sets found")
+        return out
     path = reference_path(task_id, model, root)
     if not path.exists():
         raise FileNotFoundError(f"no reference set for {task_id}: run scripts/build_reference.py first ({path})")
