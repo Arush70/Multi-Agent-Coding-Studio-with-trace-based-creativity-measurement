@@ -201,3 +201,11 @@ format failure, not dropped silently.
   service tier (the same model at half price, slower). The service tier and the free allowance
   change the price, not the request, so they are not part of the cache key and do not change any
   sample. Cap for the OpenAI profiles: $55.
+- _2026-11-18_ (provider check, before any study call): **GPT-6.2 settings the API rejects.** GPT-6.2
+  Sol does not offer the flex service tier, so calls beyond the free daily allowance are paid at the
+  normal price. GPT-6.2 Sol and GPT-6.2 Astra accept only their default temperature (1). As section 8
+  provides, GPT-6.2 Sol runs every part of the design at temperature 1 instead of 0.7 (its references
+  included, so its novelty is still measured against its own output at the same setting), and
+  GPT-6.2 Astra judges at temperature 1 instead of 0. Judge choices still count only when both orders
+  of a pair agree, so position consistency is measured exactly as for the other judges. Comparisons
+  of GPT-6.2 Sol with other models report this difference in sampling temperature.

@@ -99,21 +99,19 @@ profiles:
   # OpenAI GPT-6.2 Sol (main runs) and GPT-6.2 Astra (AI judge). OpenAI gives organisations that
   # share their API traffic (Settings > Data controls > Sharing) 250,000 free tokens a day on its
   # top models, shared across them; 240,000 leaves a margin. The free tokens are tracked in the
-  # ledger. gpt62_sol pays for calls beyond them at the flex price (half price, slower);
-  # gpt62_sol_free and gpt62_astra never pay and wait for the next UTC day instead.
+  # ledger. gpt62_sol pays the normal price for calls beyond them (GPT-6.2 Sol does not offer the
+  # flex tier); gpt62_sol_free and gpt62_astra never pay and wait for the next UTC day instead.
   gpt62_sol:
     base_url: https://api.openai.com/v1
     api_key: ${OPENAI_API_KEY}
     model: gpt-6.2-sol
-    temperature: 0.7
+    temperature: 1.0           # the only value GPT-6.2 accepts; recorded in every trace
     max_tokens: 2048
     max_tokens_field: max_completion_tokens
-    drop_params: [seed]
+    drop_params: [seed, temperature]   # only the default temperature (1) is accepted
     price_in: 2.0
     price_out: 10.0
     price_cached_in: 0.20        # check on OpenAI's pricing page (6.1 Sol: 0.10)
-    service_tier: flex           # remove if check_providers reports flex is not offered for this model
-    price_factor: 0.5            # flex is billed at half price
     free_tokens_per_day: 240000
     free_pool: openai_top_models
     after_free: pay
@@ -124,10 +122,10 @@ profiles:
     base_url: https://api.openai.com/v1
     api_key: ${OPENAI_API_KEY}
     model: gpt-6.2-sol
-    temperature: 0.7
+    temperature: 1.0           # the only value GPT-6.2 accepts; recorded in every trace
     max_tokens: 2048
     max_tokens_field: max_completion_tokens
-    drop_params: [seed]
+    drop_params: [seed, temperature]   # only the default temperature (1) is accepted
     price_in: 2.0
     price_out: 10.0
     price_cached_in: 0.20
@@ -140,10 +138,10 @@ profiles:
     base_url: https://api.openai.com/v1
     api_key: ${OPENAI_API_KEY}
     model: gpt-6.2-astra
-    temperature: 0.7
+    temperature: 1.0           # the only value GPT-6.2 accepts; recorded in every trace
     max_tokens: 2048
     max_tokens_field: max_completion_tokens
-    drop_params: [seed]
+    drop_params: [seed, temperature]   # only the default temperature (1) is accepted
     price_in: 8.0
     price_out: 40.0
     free_tokens_per_day: 240000
