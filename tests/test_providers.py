@@ -62,7 +62,7 @@ def test_anthropic_request_and_usage(tmp_path):
 
 
 def test_openai_style_options(tmp_path):
-    prof = ModelProfile(name="gpt", base_url="https://api.openai.com/v1", api_key="k", model="gpt-6.1-sol",
+    prof = ModelProfile(name="gpt", base_url="https://api.openai.com/v1", api_key="k", model="gpt-6.2-sol",
                         max_tokens_field="max_completion_tokens", drop_params=["seed"], price_in=2, price_out=10)
     c = LLMClient(prof, cache_dir=tmp_path / "cache")
     seen = _capture(c, {"choices": [{"message": {"content": "ok"}}],
@@ -226,7 +226,7 @@ def test_batch_prefill_fills_the_ordinary_cache(tmp_path, kind):
 
 def test_azure_uses_deployment_name_and_api_key_header(tmp_path):
     prof = ModelProfile(name="gpt_az", provider="azure", base_url="https://res.openai.azure.com/openai/v1",
-                        api_key="az-key", model="gpt-6.1-sol", api_model="my-sol-deployment",
+                        api_key="az-key", model="gpt-6.2-sol", api_model="my-sol-deployment",
                         max_tokens_field="max_completion_tokens", drop_params=["seed"], price_in=2, price_out=10)
     c = LLMClient(prof, cache_dir=tmp_path / "cache")
     seen = _capture(c, {"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
@@ -234,7 +234,7 @@ def test_azure_uses_deployment_name_and_api_key_header(tmp_path):
     assert seen["url"] == "https://res.openai.azure.com/openai/v1/chat/completions"
     assert seen["headers"]["api-key"] == "az-key" and "Authorization" not in seen["headers"]
     assert seen["body"]["model"] == "my-sol-deployment"
-    assert c.profile.identity["model"] == "gpt-6.1-sol"        # traces keep the model's own name
+    assert c.profile.identity["model"] == "gpt-6.2-sol"        # traces keep the model's own name
 
 
 def test_bedrock_converse_request_and_usage(tmp_path):
@@ -262,3 +262,57 @@ def test_same_model_on_two_platforms_is_one_model_in_results(tmp_path):
                            api_key="k", model="claude-fable-5-2", api_model="eu.anthropic.claude-fable-5-2-v1:0",
                            price_in=8, price_out=40)
     assert direct.identity["model"] == bedrock.identity["model"] == "claude-fable-5-2"
+
+
+def _openai_reply(prompt, completion, cached=0):
+    return {"choices": [{"message": {"content": "ok"}}],
+            "usage": {"prompt_tokens": prompt, "completion_tokens": completion,
+                      "prompt_tokens_details": {"cached_tokens": cached}}}
+
+
+def test_flex_tier_and_cached_input_are_priced_and_not_in_the_cache_key(tmp_path):
+    base = dict(name="sol", base_url="https://api.openai.com/v1", api_key="k", model="gpt-6.2-sol",
+                price_in=2, price_out=10, price_cached_in=0.2)
+    plain = LLMClient(ModelProfile(**base), cache_dir=tmp_path / "c1")
+    flex = LLMClient(ModelProfile(**base, service_tier="flex", price_factor=0.5), cache_dir=tmp_path / "c2")
+    assert plain.request_hash(MSGS, 0.7, 256, 1) == flex.request_hash(MSGS, 0.7, 256, 1)
+    seen = _capture(flex, _openai_reply(1000, 100, cached=600))
+    out = flex.chat(MSGS, max_tokens=256, seed=1)
+    assert seen["body"]["service_tier"] == "flex"
+    assert out.cost_usd == pytest.approx((400 * 2 + 600 * 0.2 + 100 * 10) / 1e6 * 0.5)
+
+
+def test_free_daily_allowance_is_free_then_paid(tmp_path):
+    prof = ModelProfile(name="sol", base_url="https://api.openai.com/v1", api_key="k", model="gpt-6.2-sol",
+                        price_in=2, price_out=10, free_tokens_per_day=1500, free_pool="openai", after_free="pay")
+    c = LLMClient(prof, cache_dir=tmp_path / "cache", ledger=tmp_path / "ledger.jsonl")
+    _capture(c, _openai_reply(800, 200))
+    first = c.chat(MSGS, seed=1)                       # 1,000 tokens, all free
+    assert first.cost_usd == 0 and c.free_tokens_left_today() == 500
+    second = c.chat(MSGS, seed=2)                      # 1,000 tokens, 500 free and 500 paid
+    full = (800 * 2 + 200 * 10) / 1e6
+    assert second.cost_usd == pytest.approx(full / 2)
+    third = c.chat(MSGS, seed=3)                       # allowance used: full price
+    assert third.cost_usd == pytest.approx(full)
+    assert c.spent_usd("sol") == pytest.approx(full * 1.5)
+    # a second profile in the same pool sees the same day's use
+    other = LLMClient(ModelProfile(name="astra", base_url="x", api_key="k", model="gpt-6.2-astra", price_in=8,
+                                   price_out=40, free_tokens_per_day=1500, free_pool="openai", after_free="wait"),
+                      cache_dir=tmp_path / "cache", ledger=tmp_path / "ledger.jsonl")
+    assert other.free_tokens_left_today() == 0
+
+
+def test_after_free_wait_sleeps_until_next_day(tmp_path, monkeypatch):
+    prof = ModelProfile(name="sol_free", base_url="x", api_key="k", model="gpt-6.2-sol", price_in=2, price_out=10,
+                        free_tokens_per_day=100, after_free="wait")
+    c = LLMClient(prof, cache_dir=tmp_path / "cache", ledger=tmp_path / "ledger.jsonl")
+    _capture(c, _openai_reply(80, 40))
+    c.chat(MSGS, seed=1)                               # uses the whole allowance (120 > 100)
+    slept = []
+    import macs.llm.client as client_mod
+    def fake_sleep(s):
+        slept.append(s)
+        monkeypatch.setattr(client_mod, "_utc_day", lambda: "2099-01-01")   # the next day arrives
+    monkeypatch.setattr(client_mod.time, "sleep", fake_sleep)
+    c.chat(MSGS, seed=2)
+    assert slept and 0 < slept[0] <= 86400 + 120

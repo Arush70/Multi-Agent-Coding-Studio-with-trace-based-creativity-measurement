@@ -189,3 +189,15 @@ format failure, not dropped silently.
   serves a different model version from the lab's own API, that platform is not used for this study.
   Caps: Bedrock $100 (AWS credit, $200 once the AWS activities are done), Azure $95 (inside the $100
   student credit). Fable 5.2 references are built through the Anthropic batch API.
+- _2026-11-18_ (before any frontier call): **the OpenAI model is GPT-6.2 Sol, and GPT-6.2 Astra is
+  the OpenAI judge.** OpenAI released GPT-6.2 Sol and GPT-6.2 Astra on 17 November 2026. GPT-6.2 Sol
+  replaces GPT-6.1 Sol in every part of the design (main design, references, mixed-lab Engineer) at
+  the same price ($2 / $10 per million tokens). GPT-6.2 Astra ($8 / $40), OpenAI's highest model,
+  replaces GPT-6.1 Sol as the OpenAI judge in section 3.5 only; its cost there is a few dollars. Azure
+  OpenAI is not used: the student subscription has no quota for either model and both quota requests
+  were declined. Both models run on OpenAI's own API with the organisation opted in to OpenAI's
+  traffic-sharing programme, which gives a free daily token allowance; the prompts are benchmark
+  tasks and model outputs only, with no personal data. Calls beyond the allowance use OpenAI's flex
+  service tier (the same model at half price, slower). The service tier and the free allowance
+  change the price, not the request, so they are not part of the cache key and do not change any
+  sample. Cap for the OpenAI profiles: $55.

@@ -6,10 +6,10 @@ A team profile in config/models.yaml names an existing profile for each role:
       model: mixed-lab                 # the name used for this team in traces and results
       team:
         innovator: fable52
-        engineer: gpt61_sol
+        engineer: gpt62_sol
         critic: gemini4_carbon
         learner: deepseek_v4_pro
-        default: gpt61_sol             # any other call (tutor, single prompt)
+        default: gpt62_sol             # any other call (tutor, single prompt)
 
 TeamClient looks like an ordinary LLMClient to the orchestrator. It recognises each call's role
 from the role's system prompt and sends the call to that role's client, so the orchestrator, the

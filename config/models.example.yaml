@@ -96,18 +96,60 @@ profiles:
     batch: anthropic             # reference sets at half price (build_reference.py --batch)
     budget_usd: 180          # about $120 of it is covered by existing Claude API credit
 
-  gpt61_sol:                  # OpenAI GPT-6.1 Sol (GPT-6 Astra is $10 / $50, above the budget)
+  # OpenAI GPT-6.2 Sol (main runs) and GPT-6.2 Astra (AI judge). OpenAI gives organisations that
+  # share their API traffic (Settings > Data controls > Sharing) 250,000 free tokens a day on its
+  # top models, shared across them; 240,000 leaves a margin. The free tokens are tracked in the
+  # ledger. gpt62_sol pays for calls beyond them at the flex price (half price, slower);
+  # gpt62_sol_free and gpt62_astra never pay and wait for the next UTC day instead.
+  gpt62_sol:
     base_url: https://api.openai.com/v1
     api_key: ${OPENAI_API_KEY}
-    model: gpt-6.1-sol
+    model: gpt-6.2-sol
     temperature: 0.7
     max_tokens: 2048
     max_tokens_field: max_completion_tokens
     drop_params: [seed]
     price_in: 2.0
     price_out: 10.0
+    price_cached_in: 0.20        # check on OpenAI's pricing page (6.1 Sol: 0.10)
+    service_tier: flex           # remove if check_providers reports flex is not offered for this model
+    price_factor: 0.5            # flex is billed at half price
+    free_tokens_per_day: 240000
+    free_pool: openai_top_models
+    after_free: pay
     batch: openai
-    budget_usd: 50
+    budget_usd: 55
+
+  gpt62_sol_free:              # the same model, free daily tokens only (reference sets)
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
+    model: gpt-6.2-sol
+    temperature: 0.7
+    max_tokens: 2048
+    max_tokens_field: max_completion_tokens
+    drop_params: [seed]
+    price_in: 2.0
+    price_out: 10.0
+    price_cached_in: 0.20
+    free_tokens_per_day: 240000
+    free_pool: openai_top_models
+    after_free: wait
+    budget_usd: 55
+
+  gpt62_astra:                 # OpenAI GPT-6.2 Astra, AI judge only (free daily tokens only)
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
+    model: gpt-6.2-astra
+    temperature: 0.7
+    max_tokens: 2048
+    max_tokens_field: max_completion_tokens
+    drop_params: [seed]
+    price_in: 8.0
+    price_out: 40.0
+    free_tokens_per_day: 240000
+    free_pool: openai_top_models
+    after_free: wait
+    budget_usd: 5
 
   gemini4_carbon:             # Google Gemini 4 Carbon, through Google's OpenAI-compatible endpoint.
                               # Price rises to $4 / $20 on 1 December 2026: run before then.
@@ -148,28 +190,14 @@ profiles:
     price_out: 40.0
     budget_usd: 100                          # raise to 200 after the five AWS activities
 
-  gpt61_sol_azure:            # GPT-6.1 Sol on Azure OpenAI / Azure AI Foundry (Azure for Students credit)
-    provider: azure
-    base_url: ${AZURE_OPENAI_ENDPOINT}       # e.g. https://<resource>.openai.azure.com/openai/v1
-    api_key: ${AZURE_OPENAI_API_KEY}
-    model: gpt-6.1-sol
-    api_model: ${AZURE_GPT_DEPLOYMENT}       # your deployment name
-    temperature: 0.7
-    max_tokens: 2048
-    max_tokens_field: max_completion_tokens
-    drop_params: [seed]
-    price_in: 2.0
-    price_out: 10.0
-    budget_usd: 95                           # stays inside the $100 student credit
-
   mixed_lab:                  # mixed-lab studio: each role from a different lab (P4)
     model: mixed-lab
     team:
       innovator: fable52
-      engineer: gpt61_sol
+      engineer: gpt62_sol
       critic: gemini4_carbon
       learner: deepseek_v4_pro
-      default: gpt61_sol
+      default: gpt62_sol
 
 # Overall spending cap over every paid profile (US dollars). MACS_BUDGET_USD overrides it.
 # Planned spend is about $300 (docs/PUBLISHING_PREREG.md, section 7).

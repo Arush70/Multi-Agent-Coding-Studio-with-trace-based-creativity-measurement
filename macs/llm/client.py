@@ -21,6 +21,11 @@ Every model call goes through this client, for two reasons:
      paid backend is appended to a cost ledger (data/costs/ledger.jsonl), and a spending cap
      (budget_usd in models.yaml, or the MACS_BUDGET_USD environment variable) stops a run
      before it can spend more than allowed. Cached answers cost nothing and are never counted.
+     A provider's free daily allowance (OpenAI gives tokens each day to organisations that share
+     their traffic) is tracked in the same ledger: calls inside it cost nothing, and a profile can
+     either pay for calls beyond it or wait for the next day's allowance (free_tokens_per_day,
+     after_free). Cheaper service tiers (OpenAI flex processing) and cached input prices are
+     priced from the provider's own usage report.
 """
 from __future__ import annotations
 
@@ -102,13 +107,34 @@ class ModelProfile:
     # and the price factor the provider gives batched requests.
     batch: str = ""
     batch_discount: float = 0.5
+    # Price of cached input tokens per million (None = same as price_in), as reported in the
+    # provider's usage (OpenAI prompt_tokens_details.cached_tokens).
+    price_cached_in: float | None = None
+    # Service tier sent with OpenAI requests ("flex" = slower, half price) and the factor applied
+    # to the price for it. Neither changes the answer, so neither is part of the cache key.
+    service_tier: str = ""
+    price_factor: float = 1.0
+    # Free daily allowance in tokens (input + output, reset at 00:00 UTC). Profiles that share one
+    # allowance name the same free_pool (default: the model). after_free: "pay" continues at the
+    # normal price once the day's allowance is used; "wait" sleeps until the next UTC day.
+    free_tokens_per_day: int = 0
+    free_pool: str = ""
+    after_free: str = "pay"
 
     @property
     def paid(self) -> bool:
         return (self.price_in or 0) > 0 or (self.price_out or 0) > 0
 
-    def cost_usd(self, prompt_tokens: int, completion_tokens: int) -> float:
-        return (prompt_tokens * (self.price_in or 0) + completion_tokens * (self.price_out or 0)) / 1e6
+    def cost_usd(self, prompt_tokens: int, completion_tokens: int, cached_tokens: int = 0) -> float:
+        cached = min(max(cached_tokens, 0), prompt_tokens)
+        p_cached = self.price_in if self.price_cached_in is None else self.price_cached_in
+        usd = ((prompt_tokens - cached) * (self.price_in or 0) + cached * (p_cached or 0)
+               + completion_tokens * (self.price_out or 0)) / 1e6
+        return usd * float(self.price_factor or 1.0)
+
+    @property
+    def pool(self) -> str:
+        return self.free_pool or self.model
 
     @property
     def identity(self) -> dict[str, Any]:
@@ -232,6 +258,7 @@ class LLMClient:
                 raw=data.get("raw", {}),
             )
 
+        self._wait_for_free_tokens()
         self._check_budget()
         url, headers, body = self._build_request(messages, temperature, max_tokens, seed)
 
@@ -270,7 +297,7 @@ class LLMClient:
 
         text, prompt_tokens, completion_tokens = self._parse_response(raw)
         text = _strip_thinking(text)
-        cost = self.profile.cost_usd(prompt_tokens, completion_tokens)
+        cost, free = self._price_call(prompt_tokens, completion_tokens, _cached_tokens(raw))
         comp = Completion(
             text=text,
             prompt_tokens=prompt_tokens,
@@ -282,7 +309,7 @@ class LLMClient:
             cost_usd=cost,
         )
         if self.profile.paid:
-            self._record_cost(h, prompt_tokens, completion_tokens, cost)
+            self._record_cost(h, prompt_tokens, completion_tokens, cost, free_tokens=free)
         # Write the cache entry. The full raw response and the exact request are stored,
         # not just the text, so any result can be traced to precisely what the model was
         # asked and what it returned.
@@ -352,6 +379,8 @@ class LLMClient:
             return base + "/messages", headers, body
         body = {"model": model_id, "messages": messages, "temperature": temperature,
                 p.max_tokens_field: max_tokens, "seed": seed, **p.extra_body}
+        if p.service_tier:
+            body["service_tier"] = p.service_tier
         for k in p.drop_params:
             body.pop(k, None)
         url = p.base_url.rstrip("/") + "/chat/completions"
@@ -406,17 +435,75 @@ class LLMClient:
             raise BudgetExceeded(f"cap of ${cap:.2f} for profile '{self.profile.name}' reached; "
                                  "raise its budget_usd to continue")
 
-    def _record_cost(self, h: str, prompt_tokens: int, completion_tokens: int, cost: float) -> None:
+    def _record_cost(self, h: str, prompt_tokens: int, completion_tokens: int, cost: float,
+                     free_tokens: int = 0) -> None:
         self.ledger.parent.mkdir(parents=True, exist_ok=True)
+        row = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "profile": self.profile.name,
+               "model": self.profile.model, "request_hash": h,
+               "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
+               "cost_usd": round(cost, 6)}
+        if self.profile.free_tokens_per_day:
+            row["utc_day"] = _utc_day()
+            row["free_pool"] = self.profile.pool
+            row["free_tokens"] = int(free_tokens)
         with _LEDGER_LOCK, self.ledger.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "profile": self.profile.name,
-                                "model": self.profile.model, "request_hash": h,
-                                "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
-                                "cost_usd": round(cost, 6)}) + "\n")
+            f.write(json.dumps(row) + "\n")
+
+    # ------------------------------------------------------------------ free daily allowance
+    def free_tokens_used_today(self) -> int:
+        """Tokens of this profile's free pool already used in the current UTC day (from the ledger)."""
+        if not self.ledger.exists():
+            return 0
+        day, pool, used = _utc_day(), self.profile.pool, 0
+        for line in self.ledger.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if row.get("utc_day") == day and row.get("free_pool") == pool:
+                used += int(row.get("free_tokens", 0) or 0)
+        return used
+
+    def free_tokens_left_today(self) -> int:
+        if not self.profile.free_tokens_per_day:
+            return 0
+        return max(0, self.profile.free_tokens_per_day - self.free_tokens_used_today())
+
+    def _price_call(self, prompt_tokens: int, completion_tokens: int, cached_tokens: int) -> tuple[float, int]:
+        """Cost of a call and how many of its tokens came from the free daily allowance. A call that
+        crosses the end of the allowance pays only for the share beyond it."""
+        full = self.profile.cost_usd(prompt_tokens, completion_tokens, cached_tokens)
+        total = prompt_tokens + completion_tokens
+        if not self.profile.free_tokens_per_day or total <= 0:
+            return full, 0
+        with _LEDGER_LOCK:
+            free = min(total, self.free_tokens_left_today())
+        return full * (total - free) / total, free
+
+    def _wait_for_free_tokens(self) -> None:
+        p = self.profile
+        if not p.free_tokens_per_day or p.after_free != "wait":
+            return
+        while self.free_tokens_left_today() <= 0:
+            now = time.time()
+            wait = 86400 - (now % 86400) + 120          # two minutes after 00:00 UTC
+            print(f"[{p.name}] today's free allowance of {p.free_tokens_per_day:,} tokens is used; "
+                  f"waiting {wait / 3600:.1f} h for the next UTC day", flush=True)
+            time.sleep(wait)
 
 
 class BudgetExceeded(RuntimeError):
     """The spending cap in models.yaml (budget_usd) or MACS_BUDGET_USD has been reached."""
+
+
+def _utc_day() -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def _cached_tokens(raw: dict[str, Any]) -> int:
+    u = raw.get("usage") or {}
+    d = u.get("prompt_tokens_details") or {}
+    return int(d.get("cached_tokens", 0) or 0)
 
 
 def _retry_after(r) -> float | None:
