@@ -137,3 +137,88 @@ def test_dotenv_loads_without_overriding(tmp_path, monkeypatch):
     import os
     assert os.environ["NEW_KEY"] == "abc" and os.environ["SET_KEY"] == "from-shell"
     monkeypatch.delenv("NEW_KEY")
+
+
+def test_team_routes_each_role_to_its_lab(tmp_path):
+    import yaml
+    from macs.llm.team import PROMPTS, TeamClient, role_of
+    assert role_of([{"role": "system", "content": PROMPTS["engineer"]}]) == "engineer"
+    assert role_of([{"role": "system", "content": PROMPTS["innovator_neutral"]}]) == "innovator"
+    assert role_of([{"role": "system", "content": PROMPTS["critic_selection"]}]) == "critic"
+    assert role_of([{"role": "system", "content": PROMPTS["learner_base"].format(persona="X")}]) == "learner"
+    assert role_of([{"role": "system", "content": PROMPTS["tutor"]}]) == "default"
+
+    cfg = tmp_path / "models.yaml"
+    prof = lambda m: {"base_url": "https://x/v1", "api_key": "k", "model": m, "price_in": 1, "price_out": 1}
+    cfg.write_text(yaml.safe_dump({"default_profile": "team", "cache_dir": str(tmp_path / "cache"), "profiles": {
+        "a": prof("model-a"), "b": prof("model-b"), "c": prof("model-c"), "d": prof("model-d"),
+        "team": {"model": "mixed-lab", "team": {"innovator": "a", "engineer": "b", "critic": "c",
+                                                 "learner": "d", "default": "b"}}}}))
+    t = LLMClient.from_config(cfg, "team")
+    assert isinstance(t, TeamClient) and t.profile.model == "mixed-lab" and t.profile.paid
+    assert t.profile.identity["team"]["innovator"]["model"] == "model-a"
+    hit = []
+    for role, c in t.clients.items():
+        c._session.post = (lambda r: (lambda url, json, headers, timeout:
+                                      (hit.append((r, json["model"])) or _Resp({"choices": [{"message": {"content": "x"}}], "usage": {}}))))(role)
+    t.chat([{"role": "system", "content": PROMPTS["engineer"]}, {"role": "user", "content": "go"}], seed=1)
+    t.chat([{"role": "system", "content": PROMPTS["innovator"]}, {"role": "user", "content": "go"}], seed=1)
+    assert [m for _, m in hit] == ["model-b", "model-a"]
+
+
+class _BatchFake:
+    """Fakes Anthropic Message Batches and the OpenAI Batch API on one session object."""
+    def __init__(self, kind):
+        self.kind, self.batches, self.files, self.polls = kind, {}, {}, 0
+
+    def post(self, url, json=None, headers=None, timeout=None, data=None, files=None):
+        if url.endswith("/messages/batches"):
+            self.batches["b1"] = json["requests"]
+            return _Resp({"id": "b1"})
+        if url.endswith("/files"):
+            self.files["in"] = files["file"][1].read().decode()
+            return _Resp({"id": "in"})
+        if url.endswith("/batches"):
+            return _Resp({"id": "ob1"})
+        raise AssertionError(url)
+
+    def get(self, url, headers=None, timeout=None):
+        self.polls += 1
+        if url.endswith("/messages/batches/b1"):
+            return _Resp({"processing_status": "ended" if self.polls > 1 else "in_progress",
+                          "results_url": "https://fake/results"})
+        if url == "https://fake/results":
+            lines = [json.dumps({"custom_id": r["custom_id"], "result": {"type": "succeeded", "message": {
+                "content": [{"type": "text", "text": "```python\ndef f(): return %d\n```" % i}],
+                "usage": {"input_tokens": 100, "output_tokens": 50}}}}) for i, r in enumerate(self.batches["b1"])]
+            resp = _Resp({}); resp.text = "\n".join(lines); return resp
+        if url.endswith("/batches/ob1"):
+            return _Resp({"status": "completed", "output_file_id": "out"})
+        if url.endswith("/files/out/content"):
+            rows = [json.loads(l) for l in self.files["in"].splitlines()]
+            lines = [json.dumps({"custom_id": r["custom_id"], "response": {"status_code": 200, "body": {
+                "choices": [{"message": {"content": "x%d" % i}}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 50}}}}) for i, r in enumerate(rows)]
+            resp = _Resp({}); resp.text = "\n".join(lines); return resp
+        raise AssertionError(url)
+
+
+@pytest.mark.parametrize("kind", ["anthropic", "openai"])
+def test_batch_prefill_fills_the_ordinary_cache(tmp_path, kind):
+    from macs.llm.batch import prefill
+    prof = ModelProfile(name="b", base_url="https://api.example/v1", api_key="k", model="m",
+                        provider="anthropic" if kind == "anthropic" else "openai",
+                        batch=kind, price_in=10, price_out=10)
+    ledger = tmp_path / "ledger.jsonl"
+    c = LLMClient(prof, cache_dir=tmp_path / "cache", ledger=ledger)
+    c._session = _BatchFake(kind)
+    reqs = [{"messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "t"}],
+             "temperature": 0.7, "seed": 100_000 + i} for i in range(3)]
+    out = prefill(c, reqs, poll_s=0, log=lambda *a: None)
+    assert out["written"] == 3
+    # an ordinary call for the same request is now a free cache hit
+    hit = c.chat(reqs[1]["messages"], temperature=0.7, seed=100_001)
+    assert hit.cached
+    rows = [json.loads(x) for x in ledger.read_text().splitlines()]
+    assert len(rows) == 3 and rows[0]["cost_usd"] == pytest.approx(150 * 10 / 1e6 * 0.5)   # half price
+    assert prefill(c, reqs, poll_s=0, log=lambda *a: None)["sent"] == 0                    # nothing left to send

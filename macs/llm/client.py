@@ -89,6 +89,10 @@ class ModelProfile:
     price_out: float = 0.0
     # Spending cap for this profile alone (US dollars); the config-wide budget_usd still applies.
     budget_usd: float | None = None
+    # Batch API for independent requests (macs.llm.batch): "anthropic", "openai" or "" (none),
+    # and the price factor the provider gives batched requests.
+    batch: str = ""
+    batch_discount: float = 0.5
 
     @property
     def paid(self) -> bool:
@@ -148,6 +152,12 @@ class LLMClient:
         load_dotenv(Path(path).resolve().parent.parent / ".env")
         cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
         name = profile or cfg["default_profile"]
+        if "team" in cfg["profiles"][name]:
+            # a mixed-lab team: one client per role, each built from its own profile
+            from macs.llm.team import TeamClient
+            spec = cfg["profiles"][name]
+            members = {role: cls.from_config(path, member) for role, member in spec["team"].items()}
+            return TeamClient(name, spec.get("model", name), members)
         raw = {k: _expand_env(v) for k, v in cfg["profiles"][name].items()}
         prof = ModelProfile(name=name, **raw)
         return cls(prof, cache_dir=cfg.get("cache_dir", "data/cache"), seed=int(cfg.get("seed", 0)),

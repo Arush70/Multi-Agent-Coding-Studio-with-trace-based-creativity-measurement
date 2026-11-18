@@ -188,12 +188,28 @@ def main() -> None:
     ap.add_argument("--out", default="data/reference")
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--overwrite", action="store_true", help="rebuild from scratch even if samples exist")
+    ap.add_argument("--batch", action="store_true",
+                    help="first send every missing sample as one half-price batch (profiles with 'batch' "
+                         "set), then build from the cache")
     ap.add_argument("--parallel", type=int, default=1,
                     help="samples made at the same time (a server with several slots, e.g. on ISCA)")
     args = ap.parse_args()
 
     from macs.metrics.reference import reference_path
     client = LLMClient.from_config(profile=args.profile)
+    if args.batch:
+        from macs.llm.batch import prefill
+        reqs = []
+        for task in resolve_tasks(args.tasks):
+            path = reference_path(task.id, client.profile.model, root=args.out)
+            have = set(existing_seeds(path)) if path.exists() else set()
+            for i in range(args.n):
+                if REF_SEED_BASE + i in have:
+                    continue
+                reqs.append({"messages": [{"role": "system", "content": REFERENCE_PROMPT},
+                                          {"role": "user", "content": task.agent_view}],
+                             "temperature": args.temperature, "seed": REF_SEED_BASE + i})
+        prefill(client, reqs)
     for task in resolve_tasks(args.tasks):
         # each model has its own reference set (see macs.metrics.reference.reference_path)
         path = reference_path(task.id, client.profile.model, root=args.out)

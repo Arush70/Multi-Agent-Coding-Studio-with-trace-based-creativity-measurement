@@ -93,6 +93,7 @@ profiles:
     max_tokens: 2048
     price_in: 8.0
     price_out: 40.0
+    batch: anthropic             # reference sets at half price (build_reference.py --batch)
     budget_usd: 180          # about $120 of it is covered by existing Claude API credit
 
   gpt61_sol:                  # OpenAI GPT-6.1 Sol (GPT-6 Astra is $10 / $50, above the budget)
@@ -105,6 +106,7 @@ profiles:
     drop_params: [seed]
     price_in: 2.0
     price_out: 10.0
+    batch: openai
     budget_usd: 50
 
   gemini4_carbon:             # Google Gemini 4 Carbon, through Google's OpenAI-compatible endpoint.
@@ -129,6 +131,15 @@ profiles:
     price_in: 1.32
     price_out: 3.96
     budget_usd: 35
+
+  mixed_lab:                  # mixed-lab studio: each role from a different lab (P4)
+    model: mixed-lab
+    team:
+      innovator: fable52
+      engineer: gpt61_sol
+      critic: gemini4_carbon
+      learner: deepseek_v4_pro
+      default: gpt61_sol
 
 # Overall spending cap over every paid profile (US dollars). MACS_BUDGET_USD overrides it.
 # Planned spend is about $300 (docs/PUBLISHING_PREREG.md, section 7).
