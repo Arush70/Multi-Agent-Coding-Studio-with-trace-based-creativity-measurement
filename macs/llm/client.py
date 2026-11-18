@@ -374,7 +374,9 @@ class LLMClient:
             gen = {"temperature": temperature, "maxOutputTokens": max_tokens, "seed": seed}
             for k in p.drop_params:
                 gen.pop({"max_tokens": "maxOutputTokens"}.get(k, k), None)
-            body = {"contents": contents, "generationConfig": gen, **p.extra_body}
+            extra = dict(p.extra_body)
+            gen.update(extra.pop("generationConfig", {}))   # e.g. thinkingConfig goes inside it
+            body = {"contents": contents, "generationConfig": gen, **extra}
             if system:
                 body["systemInstruction"] = {"parts": [{"text": system}]}
             region = p.region or "global"

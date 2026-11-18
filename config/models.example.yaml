@@ -200,6 +200,8 @@ profiles:
     model: gemini-4-carbon
     temperature: 0.7
     max_tokens: 2048
+    # Carbon cannot switch thinking off; Low is its lowest level (pre-registration section 2)
+    extra_body: {generationConfig: {thinkingConfig: {thinkingLevel: LOW}}}
     price_in: 2.0                            # check Vertex AI pricing; 4 / 20 from 1 December 2026
     price_out: 10.0
     budget_usd: 150                          # inside the Google Cloud welcome credit (GBP 225)

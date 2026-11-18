@@ -332,3 +332,16 @@ def test_vertex_generate_content_request_and_usage(tmp_path):
     assert seen["body"]["contents"][0]["role"] == "user"
     assert out.text == "def f(): pass" and out.prompt_tokens == 100 and out.completion_tokens == 50
     assert out.cost_usd == pytest.approx((100 * 2 + 50 * 10) / 1e6)
+
+
+def test_vertex_thinking_level_goes_into_generation_config(tmp_path):
+    prof = ModelProfile(name="gem_vx", provider="vertex", base_url="", api_key="vx-key", model="gemini-4-carbon",
+                        extra_body={"generationConfig": {"thinkingConfig": {"thinkingLevel": "LOW"}}})
+    c = LLMClient(prof, cache_dir=tmp_path / "cache")
+    seen = _capture(c, {"candidates": [{"content": {"parts": [{"text": "hm", "thought": True}, {"text": "OK"}]}}],
+                        "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 1, "thoughtsTokenCount": 9}})
+    out = c.chat(MSGS, max_tokens=64, seed=1)
+    assert seen["url"].endswith("/v1/publishers/google/models/gemini-4-carbon:generateContent")   # express mode
+    assert seen["body"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
+    assert "thinkingConfig" not in seen["body"]
+    assert out.text == "OK" and out.completion_tokens == 10            # thinking tokens are billed as output

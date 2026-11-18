@@ -221,3 +221,7 @@ format failure, not dropped silently.
   The model, settings, prompts and analysis are unchanged, the model keeps one name in the results,
   and the platform is recorded in every trace header and cache entry, as for the other platforms in
   the first amendment.
+- _2026-11-18_ (provider check, before any study call): **Gemini 4 Carbon cannot switch thinking off.**
+  As section 2 provides, it runs at the lowest thinking level its API accepts (Low). Its thinking
+  tokens are billed as output and counted in its token and cost figures; the session token ceiling
+  counts visible output only, as for every other model.
