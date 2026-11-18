@@ -223,5 +223,6 @@ format failure, not dropped silently.
   the first amendment.
 - _2026-11-18_ (provider check, before any study call): **Gemini 4 Carbon cannot switch thinking off.**
   As section 2 provides, it runs at the lowest thinking level its API accepts (Low). Its thinking
-  tokens are billed as output and counted in its token and cost figures; the session token ceiling
-  counts visible output only, as for every other model.
+  tokens are billed as output, so they are counted in its token and cost figures and towards the
+  session token ceiling. The share of thinking tokens is reported, so that a session that stops at
+  the ceiling earlier because of them can be identified.
