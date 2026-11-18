@@ -181,4 +181,11 @@ format failure, not dropped silently.
 
 ## Amendments
 
-(none yet)
+- _2026-11-18_ (before any frontier call): **the same models may be reached through cloud
+  platforms.** To use student and new-account credits, Claude Fable 5.2 may run on Amazon Bedrock and
+  GPT-6.1 Sol on Azure OpenAI as well as through the labs' own APIs. The model, settings, prompts and
+  analysis are unchanged; a model keeps one name in the results whichever platform served a session,
+  and the platform is recorded in every trace header and cache entry (`provider`). If a platform
+  serves a different model version from the lab's own API, that platform is not used for this study.
+  Caps: Bedrock $100 (AWS credit, $200 once the AWS activities are done), Azure $95 (inside the $100
+  student credit). Fable 5.2 references are built through the Anthropic batch API.

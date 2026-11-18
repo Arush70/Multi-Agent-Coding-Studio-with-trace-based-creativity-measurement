@@ -11,8 +11,11 @@ Every model call goes through this client, for two reasons:
      API with an OpenAI-compatible endpoint all speak the same protocol; switching between them is a change to
      config/models.yaml, not to the code. Nothing above this module imports 'requests' or
      knows a URL. Hosted frontier models are supported through `provider`: "openai" (the
-     default; OpenAI, DeepSeek, Google Gemini's OpenAI-compatible endpoint, Ollama, vLLM) and
-     "anthropic" (the Anthropic Messages API).
+     default; OpenAI, DeepSeek, Google Gemini's OpenAI-compatible endpoint, Ollama, vLLM),
+     "anthropic" (the Anthropic Messages API), "azure" (Azure OpenAI / Azure AI Foundry) and
+     "bedrock" (Amazon Bedrock's Converse API with a Bedrock API key). The same model reached
+     through two platforms keeps one name (`model`), so its results stay one model; `api_model`
+     holds the platform's own id or deployment name.
 
   3. Cost control. A profile can carry its price per million tokens. Every call that reaches a
      paid backend is appended to a cost ledger (data/costs/ledger.jsonl), and a spending cap
@@ -78,8 +81,14 @@ class ModelProfile:
     # "Context length" setting). run_experiment checks it before a run; a smaller server context
     # silently cuts long prompts short.
     context_length: int = 8192
-    # Hosted APIs. provider: "openai" (any OpenAI-compatible endpoint) or "anthropic".
+    # Hosted APIs. provider: "openai" (any OpenAI-compatible endpoint), "anthropic", "azure" or "bedrock".
     provider: str = "openai"
+    # The platform's own id for the model (Bedrock model or inference-profile id, Azure deployment
+    # name). Empty: `model` is sent. `model` stays the name used in traces, references and results.
+    api_model: str = ""
+    # Azure: api-version query parameter, if the endpoint needs one. Bedrock: AWS region.
+    api_version: str = ""
+    region: str = ""
     # Name of the length limit field: newer OpenAI models want "max_completion_tokens".
     max_tokens_field: str = "max_tokens"
     # Request fields a backend rejects (for example "seed" or "temperature"); left out of the body.
@@ -292,6 +301,32 @@ class LLMClient:
     # ------------------------------------------------------------------ provider plumbing
     def _build_request(self, messages, temperature, max_tokens, seed):
         p = self.profile
+        model_id = p.api_model or p.model
+        if p.provider == "bedrock":
+            system = [{"text": m["content"]} for m in messages if m["role"] == "system"]
+            turns: list[dict[str, Any]] = []
+            for m in messages:
+                if m["role"] == "system":
+                    continue
+                role = "assistant" if m["role"] == "assistant" else "user"
+                if turns and turns[-1]["role"] == role:      # Converse needs alternating turns
+                    turns[-1]["content"][0]["text"] += "\n\n" + m["content"]
+                else:
+                    turns.append({"role": role, "content": [{"text": m["content"]}]})
+            if not turns or turns[0]["role"] != "user":
+                turns.insert(0, {"role": "user", "content": [{"text": "(start)"}]})
+            body: dict[str, Any] = {"messages": turns,
+                                    "inferenceConfig": {"maxTokens": max_tokens, "temperature": temperature},
+                                    **p.extra_body}
+            if system:
+                body["system"] = system
+            for k in p.drop_params:
+                body.get("inferenceConfig", {}).pop(k, None)
+            from urllib.parse import quote
+            base = (p.base_url.rstrip("/") if p.base_url else
+                    f"https://bedrock-runtime.{p.region or 'eu-west-2'}.amazonaws.com")
+            headers = {"Authorization": f"Bearer {p.api_key}", "Content-Type": "application/json"}
+            return f"{base}/model/{quote(model_id, safe='')}/converse", headers, body
         if p.provider == "anthropic":
             system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
             turns: list[dict[str, str]] = []
@@ -305,7 +340,7 @@ class LLMClient:
                     turns.append({"role": role, "content": m["content"]})
             if not turns or turns[0]["role"] != "user":
                 turns.insert(0, {"role": "user", "content": "(start)"})
-            body: dict[str, Any] = {"model": p.model, "messages": turns, "max_tokens": max_tokens,
+            body = {"model": model_id, "messages": turns, "max_tokens": max_tokens,
                                     "temperature": temperature, **p.extra_body}
             if system:
                 body["system"] = system
@@ -315,14 +350,26 @@ class LLMClient:
                        "content-type": "application/json"}
             base = p.base_url.rstrip("/") or "https://api.anthropic.com/v1"
             return base + "/messages", headers, body
-        body = {"model": p.model, "messages": messages, "temperature": temperature,
+        body = {"model": model_id, "messages": messages, "temperature": temperature,
                 p.max_tokens_field: max_tokens, "seed": seed, **p.extra_body}
         for k in p.drop_params:
             body.pop(k, None)
+        url = p.base_url.rstrip("/") + "/chat/completions"
+        if p.provider == "azure":
+            # Azure OpenAI and Azure AI Foundry take the key in an api-key header
+            headers = {"api-key": p.api_key, "Content-Type": "application/json"}
+            if p.api_version:
+                url += f"?api-version={p.api_version}"
+            return url, headers, body
         headers = {"Authorization": f"Bearer {p.api_key}", "Content-Type": "application/json"}
-        return p.base_url.rstrip("/") + "/chat/completions", headers, body
+        return url, headers, body
 
     def _parse_response(self, raw: dict[str, Any]) -> tuple[str, int, int]:
+        if self.profile.provider == "bedrock":
+            blocks = raw.get("output", {}).get("message", {}).get("content", [])
+            text = "".join(b.get("text", "") for b in blocks if "text" in b)
+            u = raw.get("usage", {})
+            return text, int(u.get("inputTokens", 0)), int(u.get("outputTokens", 0))
         if self.profile.provider == "anthropic":
             text = "".join(b.get("text", "") for b in raw.get("content", []) if b.get("type") == "text")
             u = raw.get("usage", {})

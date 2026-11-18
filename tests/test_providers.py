@@ -222,3 +222,43 @@ def test_batch_prefill_fills_the_ordinary_cache(tmp_path, kind):
     rows = [json.loads(x) for x in ledger.read_text().splitlines()]
     assert len(rows) == 3 and rows[0]["cost_usd"] == pytest.approx(150 * 10 / 1e6 * 0.5)   # half price
     assert prefill(c, reqs, poll_s=0, log=lambda *a: None)["sent"] == 0                    # nothing left to send
+
+
+def test_azure_uses_deployment_name_and_api_key_header(tmp_path):
+    prof = ModelProfile(name="gpt_az", provider="azure", base_url="https://res.openai.azure.com/openai/v1",
+                        api_key="az-key", model="gpt-6.1-sol", api_model="my-sol-deployment",
+                        max_tokens_field="max_completion_tokens", drop_params=["seed"], price_in=2, price_out=10)
+    c = LLMClient(prof, cache_dir=tmp_path / "cache")
+    seen = _capture(c, {"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+    c.chat(MSGS, seed=1)
+    assert seen["url"] == "https://res.openai.azure.com/openai/v1/chat/completions"
+    assert seen["headers"]["api-key"] == "az-key" and "Authorization" not in seen["headers"]
+    assert seen["body"]["model"] == "my-sol-deployment"
+    assert c.profile.identity["model"] == "gpt-6.1-sol"        # traces keep the model's own name
+
+
+def test_bedrock_converse_request_and_usage(tmp_path):
+    prof = ModelProfile(name="fable_bedrock", provider="bedrock", base_url="", region="eu-west-2", api_key="br-key",
+                        model="claude-fable-5-2", api_model="eu.anthropic.claude-fable-5-2-v1:0",
+                        price_in=8, price_out=40)
+    c = LLMClient(prof, cache_dir=tmp_path / "cache")
+    seen = _capture(c, {"output": {"message": {"role": "assistant", "content": [{"text": "def f(): pass"}]}},
+                        "usage": {"inputTokens": 200, "outputTokens": 100}})
+    out = c.chat(MSGS, seed=1, max_tokens=512)
+    assert seen["url"] == ("https://bedrock-runtime.eu-west-2.amazonaws.com/model/"
+                           "eu.anthropic.claude-fable-5-2-v1%3A0/converse")
+    assert seen["headers"]["Authorization"] == "Bearer br-key"
+    assert seen["body"]["system"] == [{"text": "You are an engineer."}]
+    assert seen["body"]["messages"] == [{"role": "user", "content": [{"text": "Write f.\n\nIn Python."}]}]
+    assert seen["body"]["inferenceConfig"] == {"maxTokens": 512, "temperature": 0.7}
+    assert out.text == "def f(): pass" and (out.prompt_tokens, out.completion_tokens) == (200, 100)
+    assert out.cost_usd == pytest.approx(200 * 8 / 1e6 + 100 * 40 / 1e6)
+
+
+def test_same_model_on_two_platforms_is_one_model_in_results(tmp_path):
+    direct = ModelProfile(name="fable52", provider="anthropic", base_url="https://api.anthropic.com/v1",
+                          api_key="k", model="claude-fable-5-2", price_in=8, price_out=40)
+    bedrock = ModelProfile(name="fable52_bedrock", provider="bedrock", region="eu-west-2", base_url="",
+                           api_key="k", model="claude-fable-5-2", api_model="eu.anthropic.claude-fable-5-2-v1:0",
+                           price_in=8, price_out=40)
+    assert direct.identity["model"] == bedrock.identity["model"] == "claude-fable-5-2"

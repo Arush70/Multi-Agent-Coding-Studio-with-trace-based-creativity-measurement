@@ -132,6 +132,36 @@ profiles:
     price_out: 3.96
     budget_usd: 35
 
+  # ---- the same models through cloud platforms (student / new-account credits) -------------------
+  # Same model name as the direct profile, so sessions from either platform are one model in the
+  # results: a run can start on platform credit and finish on the direct API.
+  fable52_bedrock:            # Claude Fable 5.2 on Amazon Bedrock (AWS credit)
+    provider: bedrock
+    region: ${AWS_BEDROCK_REGION}            # e.g. eu-west-2 (London) or eu-central-1 (Frankfurt)
+    api_key: ${AWS_BEARER_TOKEN_BEDROCK}     # a Bedrock API key (Bedrock console > API keys)
+    base_url: ""
+    model: claude-fable-5-2
+    api_model: ${AWS_BEDROCK_FABLE_ID}       # the model or inference-profile id shown in Bedrock
+    temperature: 0.7
+    max_tokens: 2048
+    price_in: 8.0
+    price_out: 40.0
+    budget_usd: 100                          # raise to 200 after the five AWS activities
+
+  gpt61_sol_azure:            # GPT-6.1 Sol on Azure OpenAI / Azure AI Foundry (Azure for Students credit)
+    provider: azure
+    base_url: ${AZURE_OPENAI_ENDPOINT}       # e.g. https://<resource>.openai.azure.com/openai/v1
+    api_key: ${AZURE_OPENAI_API_KEY}
+    model: gpt-6.1-sol
+    api_model: ${AZURE_GPT_DEPLOYMENT}       # your deployment name
+    temperature: 0.7
+    max_tokens: 2048
+    max_tokens_field: max_completion_tokens
+    drop_params: [seed]
+    price_in: 2.0
+    price_out: 10.0
+    budget_usd: 95                           # stays inside the $100 student credit
+
   mixed_lab:                  # mixed-lab studio: each role from a different lab (P4)
     model: mixed-lab
     team:
