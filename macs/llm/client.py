@@ -13,7 +13,8 @@ Every model call goes through this client, for two reasons:
      knows a URL. Hosted frontier models are supported through `provider`: "openai" (the
      default; OpenAI, DeepSeek, Google Gemini's OpenAI-compatible endpoint, Ollama, vLLM),
      "anthropic" (the Anthropic Messages API), "azure" (Azure OpenAI / Azure AI Foundry) and
-     "bedrock" (Amazon Bedrock's Converse API with a Bedrock API key). The same model reached
+     "bedrock" (Amazon Bedrock's Converse API with a Bedrock API key) and "vertex" (Google Cloud
+     Vertex AI generateContent, with a Vertex API key or an access token). The same model reached
      through two platforms keeps one name (`model`), so its results stay one model; `api_model`
      holds the platform's own id or deployment name.
 
@@ -86,14 +87,17 @@ class ModelProfile:
     # "Context length" setting). run_experiment checks it before a run; a smaller server context
     # silently cuts long prompts short.
     context_length: int = 8192
-    # Hosted APIs. provider: "openai" (any OpenAI-compatible endpoint), "anthropic", "azure" or "bedrock".
+    # Hosted APIs. provider: "openai" (any OpenAI-compatible endpoint), "anthropic", "azure", "bedrock"
+    # or "vertex".
     provider: str = "openai"
     # The platform's own id for the model (Bedrock model or inference-profile id, Azure deployment
     # name). Empty: `model` is sent. `model` stays the name used in traces, references and results.
     api_model: str = ""
     # Azure: api-version query parameter, if the endpoint needs one. Bedrock: AWS region.
+    # Vertex: region ("global" by default) and Google Cloud project id.
     api_version: str = ""
     region: str = ""
+    project: str = ""
     # Name of the length limit field: newer OpenAI models want "max_completion_tokens".
     max_tokens_field: str = "max_tokens"
     # Request fields a backend rejects (for example "seed" or "temperature"); left out of the body.
@@ -354,6 +358,36 @@ class LLMClient:
                     f"https://bedrock-runtime.{p.region or 'eu-west-2'}.amazonaws.com")
             headers = {"Authorization": f"Bearer {p.api_key}", "Content-Type": "application/json"}
             return f"{base}/model/{quote(model_id, safe='')}/converse", headers, body
+        if p.provider == "vertex":
+            system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+            contents: list[dict[str, Any]] = []
+            for m in messages:
+                if m["role"] == "system":
+                    continue
+                role = "model" if m["role"] == "assistant" else "user"
+                if contents and contents[-1]["role"] == role:
+                    contents[-1]["parts"][0]["text"] += "\n\n" + m["content"]
+                else:
+                    contents.append({"role": role, "parts": [{"text": m["content"]}]})
+            if not contents or contents[0]["role"] != "user":
+                contents.insert(0, {"role": "user", "parts": [{"text": "(start)"}]})
+            gen = {"temperature": temperature, "maxOutputTokens": max_tokens, "seed": seed}
+            for k in p.drop_params:
+                gen.pop({"max_tokens": "maxOutputTokens"}.get(k, k), None)
+            body = {"contents": contents, "generationConfig": gen, **p.extra_body}
+            if system:
+                body["systemInstruction"] = {"parts": [{"text": system}]}
+            region = p.region or "global"
+            host = "aiplatform.googleapis.com" if region == "global" else f"{region}-aiplatform.googleapis.com"
+            base = p.base_url.rstrip("/") if p.base_url else f"https://{host}/v1"
+            model_path = model_id if model_id.startswith("publishers/") else f"publishers/google/models/{model_id}"
+            url = (f"{base}/projects/{p.project}/locations/{region}/{model_path}:generateContent"
+                   if p.project else f"{base}/{model_path}:generateContent")
+            # an OAuth access token (gcloud auth print-access-token) or a Vertex API key
+            headers = ({"Authorization": f"Bearer {p.api_key}"} if p.api_key.startswith("ya29.")
+                       else {"x-goog-api-key": p.api_key})
+            headers["Content-Type"] = "application/json"
+            return url, headers, body
         if p.provider == "anthropic":
             system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
             turns: list[dict[str, str]] = []
@@ -399,6 +433,13 @@ class LLMClient:
             text = "".join(b.get("text", "") for b in blocks if "text" in b)
             u = raw.get("usage", {})
             return text, int(u.get("inputTokens", 0)), int(u.get("outputTokens", 0))
+        if self.profile.provider == "vertex":
+            cands = raw.get("candidates") or [{}]
+            parts = (cands[0].get("content") or {}).get("parts", [])
+            text = "".join(x.get("text", "") for x in parts if not x.get("thought"))
+            u = raw.get("usageMetadata", {})
+            out = int(u.get("candidatesTokenCount", 0)) + int(u.get("thoughtsTokenCount", 0) or 0)
+            return text, int(u.get("promptTokenCount", 0)), out
         if self.profile.provider == "anthropic":
             text = "".join(b.get("text", "") for b in raw.get("content", []) if b.get("type") == "text")
             u = raw.get("usage", {})
@@ -501,6 +542,8 @@ def _utc_day() -> str:
 
 
 def _cached_tokens(raw: dict[str, Any]) -> int:
+    if "usageMetadata" in raw:                                   # Vertex AI
+        return int(raw["usageMetadata"].get("cachedContentTokenCount", 0) or 0)
     u = raw.get("usage") or {}
     d = u.get("prompt_tokens_details") or {}
     return int(d.get("cached_tokens", 0) or 0)

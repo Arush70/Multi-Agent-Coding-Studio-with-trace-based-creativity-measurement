@@ -316,3 +316,19 @@ def test_after_free_wait_sleeps_until_next_day(tmp_path, monkeypatch):
     monkeypatch.setattr(client_mod.time, "sleep", fake_sleep)
     c.chat(MSGS, seed=2)
     assert slept and 0 < slept[0] <= 86400 + 120
+
+
+def test_vertex_generate_content_request_and_usage(tmp_path):
+    prof = ModelProfile(name="gem_vx", provider="vertex", base_url="", api_key="vx-key", model="gemini-4-carbon",
+                        project="macs-515117", region="global", price_in=2, price_out=10)
+    c = LLMClient(prof, cache_dir=tmp_path / "cache")
+    seen = _capture(c, {"candidates": [{"content": {"role": "model", "parts": [{"text": "def f(): pass"}]}}],
+                        "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 50}})
+    out = c.chat(MSGS, max_tokens=256, seed=4)
+    assert seen["url"] == ("https://aiplatform.googleapis.com/v1/projects/macs-515117/locations/global/"
+                           "publishers/google/models/gemini-4-carbon:generateContent")
+    assert seen["headers"]["x-goog-api-key"] == "vx-key"
+    assert seen["body"]["generationConfig"] == {"temperature": 0.7, "maxOutputTokens": 256, "seed": 4}
+    assert seen["body"]["contents"][0]["role"] == "user"
+    assert out.text == "def f(): pass" and out.prompt_tokens == 100 and out.completion_tokens == 50
+    assert out.cost_usd == pytest.approx((100 * 2 + 50 * 10) / 1e6)

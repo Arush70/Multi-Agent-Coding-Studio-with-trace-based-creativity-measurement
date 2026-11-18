@@ -190,6 +190,20 @@ profiles:
     price_out: 40.0
     budget_usd: 100                          # raise to 200 after the five AWS activities
 
+  gemini4_carbon_vertex:      # Gemini 4 Carbon on Google Cloud Vertex AI (Google Cloud welcome credit).
+                              # Same model name as gemini4_carbon, so it is one model in the results.
+    provider: vertex
+    base_url: ""
+    api_key: ${GOOGLE_VERTEX_API_KEY}        # a Vertex AI API key (or an access token, ya29...)
+    project: ${GOOGLE_CLOUD_PROJECT}         # e.g. macs-515117
+    region: global
+    model: gemini-4-carbon
+    temperature: 0.7
+    max_tokens: 2048
+    price_in: 2.0                            # check Vertex AI pricing; 4 / 20 from 1 December 2026
+    price_out: 10.0
+    budget_usd: 150                          # inside the Google Cloud welcome credit (GBP 225)
+
   mixed_lab:                  # mixed-lab studio: each role from a different lab (P4)
     model: mixed-lab
     team:

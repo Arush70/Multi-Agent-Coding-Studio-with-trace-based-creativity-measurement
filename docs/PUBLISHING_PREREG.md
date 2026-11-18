@@ -215,3 +215,9 @@ format failure, not dropped silently.
   its references included. Two of the four frontier models (Claude Fable 5.2 and GPT-6.2 Sol) therefore
   run at temperature 1, and Gemini 4 Carbon and DeepSeek V4-Pro at 0.7 unless their checks show
   otherwise. Every comparison across models reports the setting each model ran at.
+- _2026-11-18_ (before any Gemini call): **Gemini 4 Carbon may run on Google Cloud Vertex AI.** The
+  Gemini API in Google AI Studio accepts only its own prepaid credit, so Gemini 4 Carbon is also
+  reached through Vertex AI (profile `gemini4_carbon_vertex`), where the Google Cloud credit applies.
+  The model, settings, prompts and analysis are unchanged, the model keeps one name in the results,
+  and the platform is recorded in every trace header and cache entry, as for the other platforms in
+  the first amendment.
