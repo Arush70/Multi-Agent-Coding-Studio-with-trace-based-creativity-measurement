@@ -233,3 +233,12 @@ format failure, not dropped silently.
   API and cloud credit (Anthropic credit arriving on 23 November and 23 December, Google Cloud credit
   for Gemini), so Fable sessions are run as each credit arrives, seed by seed as section 3.1 orders.
   No session data had been analysed when this was decided.
+- _2026-11-21_ (before any Gemini session or reference): **the Google model is Gemini 4 Argon.** On
+  Vertex AI, Gemini 4 Carbon is served only from the global endpoint, and for this account it refused
+  nearly every request with "Resource exhausted" (no successful call in 42 minutes of a 4-worker test,
+  1 of 4 single requests in a direct check). Through Google AI Studio it needs prepaid credit beyond
+  the study budget. Gemini 4 Argon, Google's previous frontier model (generally available), answered
+  every request in the same check and replaces Gemini 4 Carbon everywhere: main design, references,
+  mixed-lab Critic and AI judge. Settings are unchanged (temperature 0.7, lowest thinking level, Low).
+  It runs on the Google Cloud credit. The price change of 1 December 2026 applied to Carbon and no
+  longer sets the run order.
