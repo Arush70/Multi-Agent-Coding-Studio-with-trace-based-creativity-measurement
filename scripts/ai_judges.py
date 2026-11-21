@@ -1,6 +1,6 @@
 """AI judges for the publishing study (pre-registration P6). No human data is read or used.
 
-    python scripts/ai_judges.py run fable52 gpt62_astra gemini4_argon_vertex   # ask each judge the 60 pairs
+    python scripts/ai_judges.py run fable52 gpt62_astra deepseek_v41_flash   # ask each judge the 60 pairs
     python scripts/ai_judges.py analyse                                # per judge and across judges
 
 Each judge answers the two questions (more original, more creative) for the 60 frozen pairs of

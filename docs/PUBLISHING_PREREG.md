@@ -242,3 +242,16 @@ format failure, not dropped silently.
   mixed-lab Critic and AI judge. Settings are unchanged (temperature 0.7, lowest thinking level, Low).
   It runs on the Google Cloud credit. The price change of 1 December 2026 applied to Carbon and no
   longer sets the run order.
+- _2026-11-21_ (before any Gemini or DeepSeek call in the study): **three frontier labs, and the
+  newest DeepSeek model.** Gemini is not part of the study. On Vertex AI the account got only brief
+  bursts of capacity for Gemini 4 Carbon and Gemini 4 Argon: single requests passed, but every
+  10-session test stopped at the first tutor call after up to 60 refused retries. Google AI Studio
+  needs prepaid credit beyond the study budget. The frontier models are therefore Claude Fable 5.2
+  (Anthropic, the main frontier model), GPT-6.2 Sol (OpenAI) and DeepSeek V4.1 Flash, update 1017
+  (DeepSeek, API name deepseek-flash). V4.1 Flash replaces V4-Pro: it is DeepSeek's newest model
+  (V4.1 Flash released 10 September 2026, update 17 October 2026, after V4-Pro's general
+  availability on 13 August 2026) and the API's recommended default, at $0.30 / $1.20 per million
+  tokens (peak). It plays every DeepSeek part of the design: main design, references, thinking
+  subset, mixed-lab Critic and learners, and AI judge. The mixed-lab studio now spans three labs:
+  Innovator Claude Fable 5.2, Engineer GPT-6.2 Sol, Critic and learners DeepSeek V4.1 Flash. The
+  cross-model meta-analysis covers three frontier models and, with the open models, eleven models.

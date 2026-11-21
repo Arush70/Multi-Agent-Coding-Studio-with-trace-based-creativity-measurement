@@ -7,8 +7,8 @@ A team profile in config/models.yaml names an existing profile for each role:
       team:
         innovator: fable52
         engineer: gpt62_sol
-        critic: gemini4_argon_vertex
-        learner: deepseek_v4_pro
+        critic: deepseek_v41_flash
+        learner: deepseek_v41_flash
         default: gpt62_sol             # any other call (tutor, single prompt)
 
 TeamClient looks like an ordinary LLMClient to the orchestrator. It recognises each call's role

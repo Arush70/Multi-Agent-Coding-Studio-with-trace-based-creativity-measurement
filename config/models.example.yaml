@@ -162,6 +162,19 @@ profiles:
     price_out: 10.0
     budget_usd: 50
 
+  deepseek_v41_flash:         # DeepSeek V4.1 Flash, update 1017 (552B total, 16B active; DeepSeek's newest model).
+                              # API name deepseek-flash. Off-peak hours are half price; the ledger counts the peak price.
+    base_url: https://api.deepseek.com/v1
+    api_key: ${DEEPSEEK_API_KEY}
+    model: deepseek-v4.1-flash-1017
+    api_model: deepseek-flash
+    temperature: 0.7
+    max_tokens: 2048
+    price_in: 0.30
+    price_cached_in: 0.006
+    price_out: 1.20
+    budget_usd: 20
+
   deepseek_v4_pro:            # DeepSeek V4-Pro (1.6T total, 49B active; open weights, MIT).
                               # Off-peak hours are half price; the ledger counts the peak price.
     base_url: https://api.deepseek.com/v1
@@ -231,8 +244,8 @@ profiles:
     team:
       innovator: fable52
       engineer: gpt62_sol
-      critic: gemini4_argon_vertex
-      learner: deepseek_v4_pro
+      critic: deepseek_v41_flash
+      learner: deepseek_v41_flash
       default: gpt62_sol
 
 # Overall spending cap over every paid profile (US dollars). MACS_BUDGET_USD overrides it.
