@@ -255,3 +255,14 @@ format failure, not dropped silently.
   subset, mixed-lab Critic and learners, and AI judge. The mixed-lab studio now spans three labs:
   Innovator Claude Fable 5.2, Engineer GPT-6.2 Sol, Critic and learners DeepSeek V4.1 Flash. The
   cross-model meta-analysis covers three frontier models and, with the open models, eleven models.
+- _2026-11-22_ (before any Gemini 3.8 Flash session or reference): **Gemini returns as a fourth
+  frontier lab, with Gemini 3.8 Flash.** A capacity check on Vertex AI (tutor-sized requests, no
+  retries) gave Gemini 4 Carbon 0 of 8, Gemini 4 Argon 0 of 8, Gemini 4 Hydrogen 0 of 8 and Gemini 4
+  Neon 6 of 8 then 0 of 12, while Gemini 3.8 Flash, a generally available model, answered 20 of 20.
+  Gemini 3.8 Flash is added to the main design and gets its own references. Settings are the same as
+  for the other hosted models: temperature 0.7, lowest thinking level (Low), 2,048-token ceiling. It
+  runs on the Google Cloud credit ($0.75 / $3.75 per million tokens). It is reported as a released
+  model a generation behind Google's newest, not as Google's frontier model. The mixed-lab studio and
+  the AI judges are unchanged (three labs). The cross-model meta-analysis covers four hosted models
+  and, with the open models, twelve models. If the full Gemini design cannot be completed, the
+  sessions that were run are reported and Gemini is left out of the meta-analysis.
