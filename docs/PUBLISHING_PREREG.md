@@ -273,3 +273,17 @@ format failure, not dropped silently.
   Critic runs with the same settings as in Gemini's main design. The comparison in section 5 is
   mixed-lab D minus the mean of the four single-lab D conditions, all four of which are in the
   design. The AI judges are unchanged.
+- _2026-11-28_ (after the first DeepSeek run, before any DeepSeek analysis): **DeepSeek V4.1 Flash
+  thinks by default, so the first run is the thinking subset and the main design is rerun with
+  thinking off.** The DeepSeek API enables thinking (high effort) unless a request switches it off,
+  and ignores temperature while thinking. The profile sent no thinking switch, so the references and
+  all 486 main-design sessions run on 28 November used thinking on, against section 2 (thinking off
+  for the main runs). This was found the same evening with a two-request check (reasoning tokens
+  returned by default, none with `thinking: disabled`), before any DeepSeek session was scored or
+  analysed. Correction: (i) the main design and its references are rerun with thinking switched off
+  (profile `deepseek_v41_flash`, model name `deepseek-v4.1-flash-1017-nothink`), and these are the
+  DeepSeek results for P2, P3 and the meta-analysis; (ii) the first run's C and D sessions (162,
+  model name `deepseek-v4.1-flash-1017`, profile `deepseek_v41_flash_thinking`) are the thinking
+  subset of section 3.4, scored against the thinking-off reference as registered; its other
+  conditions (E, E-minus, S, P) and its own reference are reported as exploratory only. The
+  mixed-lab learners and the DeepSeek judge use thinking off. Nothing else changes.

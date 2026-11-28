@@ -163,7 +163,25 @@ profiles:
     budget_usd: 50
 
   deepseek_v41_flash:         # DeepSeek V4.1 Flash, update 1017 (552B total, 16B active; DeepSeek's newest model).
-                              # API name deepseek-flash. Off-peak hours are half price; the ledger counts the peak price.
+                              # API name deepseek-flash. Thinking is ON by default in this API, so the main
+                              # runs switch it off explicitly (pre-registration section 2, amendment 2026-11-28).
+                              # Off-peak hours are half price; the ledger counts the peak price.
+    base_url: https://api.deepseek.com/v1
+    api_key: ${DEEPSEEK_API_KEY}
+    model: deepseek-v4.1-flash-1017-nothink
+    api_model: deepseek-flash
+    temperature: 0.7
+    max_tokens: 2048
+    extra_body: {thinking: {type: disabled}}
+    price_in: 0.30
+    price_cached_in: 0.006
+    price_out: 1.20
+    budget_usd: 20
+
+  deepseek_v41_flash_thinking:  # The same model with thinking ON (the API default, high effort): the thinking
+                                # subset. Exactly the settings of the first DeepSeek run of 28 Nov 2026, whose
+                                # sessions carry this model name (amendment 2026-11-28). Temperature is ignored
+                                # by the API in thinking mode.
     base_url: https://api.deepseek.com/v1
     api_key: ${DEEPSEEK_API_KEY}
     model: deepseek-v4.1-flash-1017
