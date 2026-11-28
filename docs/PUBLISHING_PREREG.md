@@ -266,3 +266,10 @@ format failure, not dropped silently.
   the AI judges are unchanged (three labs). The cross-model meta-analysis covers four hosted models
   and, with the open models, twelve models. If the full Gemini design cannot be completed, the
   sessions that were run are reported and Gemini is left out of the meta-analysis.
+- _2026-11-28_ (before any mixed-lab session): **the mixed-lab Critic is Gemini 3.8 Flash.** With
+  Gemini back as the Google model (amendment of 2026-11-22), the mixed-lab studio returns to one lab
+  per role, as registered in section 3.3: Innovator Claude Fable 5.2 (Anthropic), Engineer GPT-6.2 Sol
+  (OpenAI), Critic Gemini 3.8 Flash (Google), simulated learners DeepSeek V4.1 Flash (DeepSeek). The
+  Critic runs with the same settings as in Gemini's main design. The comparison in section 5 is
+  mixed-lab D minus the mean of the four single-lab D conditions, all four of which are in the
+  design. The AI judges are unchanged.

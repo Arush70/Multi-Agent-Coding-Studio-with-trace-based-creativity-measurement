@@ -7,7 +7,7 @@ A team profile in config/models.yaml names an existing profile for each role:
       team:
         innovator: fable52
         engineer: gpt62_sol
-        critic: deepseek_v41_flash
+        critic: gemini38_flash_vertex
         learner: deepseek_v41_flash
         default: gpt62_sol             # any other call (tutor, single prompt)
 
