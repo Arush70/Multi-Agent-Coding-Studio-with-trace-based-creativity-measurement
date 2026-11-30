@@ -287,3 +287,14 @@ format failure, not dropped silently.
   subset of section 3.4, scored against the thinking-off reference as registered; its other
   conditions (E, E-minus, S, P) and its own reference are reported as exploratory only. The
   mixed-lab learners and the DeepSeek judge use thinking off. Nothing else changes.
+- _2026-11-30_ (after the registered thinking comparison was computed, before this run): **exploratory
+  thinking run with a larger output limit.** In the registered thinking subset (section 3.4, 2,048
+  output tokens per call, reasoning counted towards the limit) DeepSeek V4.1 Flash with thinking on
+  often used the whole limit on reasoning: about one call in five stopped for length with no answer,
+  13 of 81 tutor and 9 of 81 studio sessions produced no usable solution, and studio families fell
+  from 5.30 to 3.41. The registered result stands and is reported first. To separate "thinking
+  explores less" from "thinking is cut short", conditions C and D are run once more with thinking on
+  and 8,192 output tokens per call (profile `deepseek_v41_flash_thinking_8k`, model name
+  `deepseek-v4.1-flash-1017-think8k`), 27 tasks × 3 seeds = 162 sessions, same session ceiling
+  (40,000 tokens), scored against the thinking-off reference. This run is exploratory and is labelled
+  as such; it does not replace the registered comparison.

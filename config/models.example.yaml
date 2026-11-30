@@ -193,6 +193,21 @@ profiles:
     price_out: 1.20
     budget_usd: 20
 
+  deepseek_v41_flash_thinking_8k:  # Exploratory (amendment 2026-11-30): thinking ON with room to answer.
+                                   # Same as deepseek_v41_flash_thinking but 8,192 output tokens per call, because
+                                   # at 2,048 the reasoning often used the whole limit and the reply came back empty.
+                                   # C and D only. Session ceiling unchanged (40,000 tokens).
+    base_url: https://api.deepseek.com/v1
+    api_key: ${DEEPSEEK_API_KEY}
+    model: deepseek-v4.1-flash-1017-think8k
+    api_model: deepseek-flash
+    temperature: 0.7
+    max_tokens: 8192
+    price_in: 0.30
+    price_cached_in: 0.006
+    price_out: 1.20
+    budget_usd: 3.8                  # stops before the DeepSeek balance (about $4) runs out
+
   deepseek_v4_pro:            # DeepSeek V4-Pro (1.6T total, 49B active; open weights, MIT).
                               # Off-peak hours are half price; the ledger counts the peak price.
     base_url: https://api.deepseek.com/v1
