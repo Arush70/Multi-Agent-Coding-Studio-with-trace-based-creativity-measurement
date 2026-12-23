@@ -298,3 +298,13 @@ format failure, not dropped silently.
   `deepseek-v4.1-flash-1017-think8k`), 27 tasks × 3 seeds = 162 sessions, same session ceiling
   (40,000 tokens), scored against the thinking-off reference. This run is exploratory and is labelled
   as such; it does not replace the registered comparison.
+- _2026-12-23_ (after the registered Fable 5.2 results were computed, before this run): **exploratory
+  one-prompt run for Claude Fable 5.2 with a larger output limit.** In the registered design (2,048
+  output tokens per call, thinking counted towards the limit) Claude Fable 5.2 used the whole limit
+  without writing an answer in 48 of 81 one-prompt (P) sessions, so its P result (0.89 families)
+  measures the limit rather than the method. The registered result stands and is reported first. To
+  give P a fair test on Fable, condition P is run once more with 8,192 output tokens per call (profile
+  `fable52_p8k`, model name `claude-fable-5-2-p8k`), 27 tasks x 3 seeds = 81 sessions, same session
+  ceiling (40,000 tokens), scored against the registered Fable 5.2 reference. Cap $35, inside the
+  Fable budget. This run is exploratory and is labelled as such; it does not replace the registered
+  comparison.

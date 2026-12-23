@@ -222,6 +222,22 @@ profiles:
   # ---- the same models through cloud platforms (student / new-account credits) -------------------
   # Same model name as the direct profile, so sessions from either platform are one model in the
   # results: a run can start on platform credit and finish on the direct API.
+  fable52_p8k:                # Exploratory (amendment 2026-12-23): Claude Fable 5.2 with room to answer.
+                              # Same as fable52 but 8,192 output tokens per call, because at 2,048 the
+                              # one-prompt condition (P) often spent the whole limit thinking and the
+                              # reply came back empty. P only. Session ceiling unchanged (40,000 tokens).
+    provider: anthropic
+    base_url: https://api.anthropic.com/v1
+    api_key: ${ANTHROPIC_API_KEY}
+    model: claude-fable-5-2-p8k
+    api_model: claude-fable-5-2
+    temperature: 1.0           # Fable 5.2 accepts no temperature; its default (1) is used
+    drop_params: [temperature]
+    max_tokens: 8192
+    price_in: 8.0
+    price_out: 40.0
+    budget_usd: 35             # 81 sessions; stays inside the overall Fable cap
+
   fable52_bedrock:            # Claude Fable 5.2 on Amazon Bedrock (AWS credit)
     provider: bedrock
     region: ${AWS_BEDROCK_REGION}            # e.g. eu-west-2 (London) or eu-central-1 (Frankfurt)
