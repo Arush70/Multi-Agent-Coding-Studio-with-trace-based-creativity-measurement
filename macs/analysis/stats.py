@@ -245,6 +245,13 @@ def planned_contrasts(rows: list[dict], outcome: str) -> list[Contrast]:
         out.append(f.contrast({"studio": 1}, f"{outcome}: B - A"))
         out.append(f.contrast({"studio": 1, "studio:six_learners": 1}, f"{outcome}: D - C"))
         out.append(f.contrast({"studio:six_learners": 1}, f"{outcome}: interaction (D - C) - (B - A)"))
+    else:
+        # The frontier design (PUBLISHING_PREREG section 5) has no one-learner conditions (A, B), so the
+        # 2 x 2 factorial cannot be fitted. D - C is then estimated directly on the pair D, C with the
+        # same mixed model (task as a random intercept), which is what the factorial gives for D - C.
+        g = pairwise_fit(rows, outcome, "D", "C")
+        if g is not None:
+            out.append(g.contrast({"effect": 1}, f"{outcome}: D - C"))
     for label, (a, b) in PAIRWISE.items():
         g = pairwise_fit(rows, outcome, a, b)
         if g is not None:

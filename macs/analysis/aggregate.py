@@ -131,8 +131,11 @@ def session_metrics(path, *, backend="subprocess", reference=None, cluster_thres
         labels, scale_source = _cluster(X, representation, cluster_threshold)
         fams = n_families(labels); ent = family_entropy(labels)
         fams_first10 = n_families(labels[:10])
+        # families among the correct proposals only (PUBLISHING_PREREG section 4, cost per new correct family)
+        corr_keep = [j for j, i in enumerate(keep) if i < len(correct_flags) and correct_flags[i]]
+        fams_correct = n_families([labels[j] for j in corr_keep]) if corr_keep else 0
     else:
-        fams = ent = fams_first10 = 0
+        fams = ent = fams_first10 = fams_correct = 0
 
     # --- novelty (vs frozen reference, if available) ---
     mean_novelty = None; cn_rate = None
@@ -166,7 +169,10 @@ def session_metrics(path, *, backend="subprocess", reference=None, cluster_thres
     return {
         "session_id": start["session_id"], "task_id": task.id, "condition": start["condition"],
         "seed": header.get("seed"), "orchestrator_version": header.get("orchestrator_version", "0.1.0"),
-        "tokens": tokens, "stopped_by_token_ceiling": str(end.get("content", "")).startswith("stopped"),
+        "tokens": tokens, "families_correct": fams_correct,
+        "prompt_tokens": sum(int(e.get("prompt_tokens", 0) or 0) for e in events),
+        "completion_tokens": sum(int(e.get("completion_tokens", 0) or 0) for e in events),
+        "stopped_by_token_ceiling": str(end.get("content", "")).startswith("stopped"),
         "n_interventions": sum(1 for e in events if e["event"] == "intervention"),
         "n_revisions": sum(1 for e in events if e["event"] == "revision"),
         "n_proposals": len(codes), "n_correct": n_correct,

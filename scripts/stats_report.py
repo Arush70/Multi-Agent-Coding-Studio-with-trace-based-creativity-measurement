@@ -33,6 +33,11 @@ PRIMARY = [("families_matched", "B - A"), ("families_matched", "D - C"),
            ("families_matched", "D - D_minus"), ("families_matched", "E - E_minus"),
            ("families_matched", "D - S"), ("correct_and_novel_rate", "D - S"),
            ("families_matched", "D - P"), ("correct_and_novel_rate", "D - P")]
+# Frontier design (docs/PUBLISHING_PREREG.md section 5): one Holm family of seven per model.
+PRIMARY_FRONTIER = [("families_matched", "D - C"), ("correct_and_novel_rate", "D - C"),
+                    ("families_matched", "D - S"), ("correct_and_novel_rate", "D - S"),
+                    ("families_matched", "D - P"), ("correct_and_novel_rate", "D - P"),
+                    ("families_matched", "E - E_minus")]
 SECONDARY = ["mean_novelty", "pass_rate", "tokens", "learner_uptake_final", "learner_led_share"]
 
 
@@ -81,6 +86,9 @@ def main() -> None:
     ap.add_argument("--task-set", default="main", choices=["main", "contamination_check", "all"],
                     help="main = the 24-task bank (pre-registered analysis); contamination_check = the EvoEval "
                          "rewrites, analysed separately")
+    ap.add_argument("--family", default="auto", choices=["auto", "open", "frontier"],
+                    help="Holm family: open (the submission design, ten contrasts), frontier (the publishing "
+                         "design, seven contrasts), or auto (frontier when conditions A and B were not run)")
     args = ap.parse_args()
 
     summary = json.loads(Path(args.summary).read_text(encoding="utf-8"))
@@ -94,6 +102,10 @@ def main() -> None:
     for outcome, rows in data.items():
         for c in planned_contrasts(rows, outcome):
             contrasts[c.label] = c
+    global PRIMARY
+    run = {r.get("condition") for r in sessions}
+    if args.family == "frontier" or (args.family == "auto" and not {"A", "B"} & run):
+        PRIMARY = PRIMARY_FRONTIER
     primary = [contrasts.get(f"{o}: {k}") for o, k in PRIMARY]
     adj = holm([c.p if c else float("nan") for c in primary])
     for c, a in zip(primary, adj):
