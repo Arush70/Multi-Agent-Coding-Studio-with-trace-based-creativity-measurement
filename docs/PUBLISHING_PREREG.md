@@ -308,3 +308,13 @@ format failure, not dropped silently.
   ceiling (40,000 tokens), scored against the registered Fable 5.2 reference. Cap $35, inside the
   Fable budget. This run is exploratory and is labelled as such; it does not replace the registered
   comparison.
+- _2026-12-25_ (before any mixed-lab session completed): **the mixed-lab Critic reaches Gemini 3.8 Flash
+  through the Gemini API.** The Google Cloud trial that paid for Vertex AI ended, and reactivating the
+  project needs a prepayment far above the Critic's expected cost (about $2). Under the 18 November
+  amendment (the same model may be reached through another platform), the Critic uses Gemini 3.8 Flash
+  through the Gemini API free tier (profile `gemini38_flash_studio`): same model, model name, prompts,
+  temperature (0.7) and output limit (2,048 tokens), with thinking at its low level (`reasoning_effort:
+  low`, the Gemini API's equivalent of `thinkingLevel: LOW`). The platform is recorded in every trace
+  header. Free-tier prompts may be used by Google to improve its models; the prompts are benchmark tasks
+  and model outputs only, with no personal data. The run is restarted automatically after rate limits
+  (`scripts/run_until_done.py`). Nothing else changes.

@@ -288,6 +288,22 @@ profiles:
     max_wait_s: 120
     budget_usd: 150                          # inside the Google Cloud welcome credit (GBP 225)
 
+  gemini38_flash_studio:      # Gemini 3.8 Flash through the Gemini API (Google AI Studio) free tier, used for
+                              # the mixed-lab Critic after the Vertex AI trial ended (amendment 2026-12-25).
+                              # Same model and model name as gemini38_flash_vertex; thinking at its low level.
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key: ${GEMINI_API_KEY}
+    model: gemini-3.8-flash
+    temperature: 0.7
+    max_tokens: 2048
+    drop_params: [seed]
+    extra_body: {reasoning_effort: low}
+    price_in: 0.0              # free tier
+    price_out: 0.0
+    rate_limit_retries: 40     # the free tier limits requests per minute and per day: wait and retry
+    max_wait_s: 60
+    budget_usd: 5
+
   gemini38_flash_vertex:      # Gemini 3.8 Flash on Vertex AI: the Google model of this study (amendment 2026-11-22)
                               # Generally available model: the Gemini 4 models had no capacity (429).
     provider: vertex
@@ -311,7 +327,7 @@ profiles:
     team:
       innovator: fable52
       engineer: gpt62_sol
-      critic: gemini38_flash_vertex
+      critic: gemini38_flash_studio      # was gemini38_flash_vertex (amendment 2026-12-25)
       learner: deepseek_v41_flash
       default: gpt62_sol
 
