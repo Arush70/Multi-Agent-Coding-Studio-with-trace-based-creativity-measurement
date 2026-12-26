@@ -318,3 +318,11 @@ format failure, not dropped silently.
   header. Free-tier prompts may be used by Google to improve its models; the prompts are benchmark tasks
   and model outputs only, with no personal data. The run is restarted automatically after rate limits
   (`scripts/run_until_done.py`). Nothing else changes.
+- _2026-12-26_ (after a first judge attempt, before any judge result was analysed): **judges get room
+  to answer.** The judge code kept the submission's 60-token output limit, written for a small local
+  model. Claude Fable 5.2 spent it on reasoning and returned no letter in 100 of 120 answers, and
+  GPT-6.2 Astra was refused by its API for the same reason. All judges therefore answer with 2,048
+  output tokens per call, and the answer is read from the first non-empty line. The prompt, the 60
+  pairs, both orders and the rule that a choice counts only when both orders agree are unchanged.
+  Every judge, the DeepSeek judge included, is run again with the new limit, and only those runs are
+  analysed.

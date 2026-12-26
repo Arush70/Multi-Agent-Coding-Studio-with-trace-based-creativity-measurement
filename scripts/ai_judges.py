@@ -40,10 +40,11 @@ def cmd_run(a):
     OUT.mkdir(parents=True, exist_ok=True)
     for prof in a.profiles:
         client = LLMClient.from_config(profile=prof)
-        resp, st = judge_pairs(pairs, _prompts(pairs), client)
+        resp, st = judge_pairs(pairs, _prompts(pairs), client, max_tokens=a.max_tokens)
         for r in resp:
             r["rater"] = prof
         (OUT / f"{prof}.json").write_text(json.dumps({"profile": prof, "model": client.profile.model,
+                                                      "max_tokens": a.max_tokens,
                                                       "responses": resp, "stats": st}, indent=1), encoding="utf-8")
         print(f"{prof} ({client.profile.model}): {st}")
 
@@ -82,6 +83,9 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("profiles", nargs="+")
+    r.add_argument("--max-tokens", type=int, default=2048,
+                   help="output limit per answer; reasoning models need room to think before the letter "
+                        "(amendment 2026-12-26; the submission's local judge used 60)")
     r.set_defaults(fn=cmd_run)
     s = sub.add_parser("analyse")
     s.set_defaults(fn=cmd_analyse)

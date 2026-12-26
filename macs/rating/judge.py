@@ -18,23 +18,35 @@ JUDGE_PROMPT = (
 _ANS = re.compile(r"\b([AB])\b")
 
 
-def _ask(client, task: str, first: str, second: str, question: str, seed: int) -> str | None:
+def _first_line(text: str) -> str:
+    """The first non-empty line of a reply (reasoning models may start with a blank line)."""
+    for line in (text or "").strip().splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
+
+
+def _ask(client, task: str, first: str, second: str, question: str, seed: int,
+         max_tokens: int = 60) -> str | None:
     user = (f"Task:\n{task}\n\nSolution A:\n```python\n{first}\n```\n\nSolution B:\n```python\n{second}\n```\n\n"
             f"Question: {question}\nReply A or B.")
     r = client.chat([{"role": "system", "content": JUDGE_PROMPT}, {"role": "user", "content": user}],
-                    seed=seed, temperature=0.0, max_tokens=60)
-    m = _ANS.search(r.text.strip().splitlines()[0] if r.text.strip() else "")
+                    seed=seed, temperature=0.0, max_tokens=max_tokens)
+    m = _ANS.search(_first_line(r.text))
     return m.group(1) if m else None
 
 
-def judge_pairs(pairs: list[dict], prompts: dict[str, str], client, *, log=print) -> tuple[list[dict], dict]:
+def judge_pairs(pairs: list[dict], prompts: dict[str, str], client, *, log=print,
+                max_tokens: int = 60) -> tuple[list[dict], dict]:
     """Returns (responses in the same long form as the humans', with rater 'judge'), stats."""
     out, inconsistent, unparsed = [], 0, 0
     for i, p in enumerate(pairs, start=1):
         task = prompts.get(p["task_id"], p["task_id"])
         for kind, question in QUESTIONS.items():
-            fwd = _ask(client, task, p["A"]["display"], p["B"]["display"], question, seed=1000 + i)
-            rev = _ask(client, task, p["B"]["display"], p["A"]["display"], question, seed=2000 + i)
+            fwd = _ask(client, task, p["A"]["display"], p["B"]["display"], question, seed=1000 + i,
+                       max_tokens=max_tokens)
+            rev = _ask(client, task, p["B"]["display"], p["A"]["display"], question, seed=2000 + i,
+                       max_tokens=max_tokens)
             if fwd is None or rev is None:
                 unparsed += 1
                 continue
