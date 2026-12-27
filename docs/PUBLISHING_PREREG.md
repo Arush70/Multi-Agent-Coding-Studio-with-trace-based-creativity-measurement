@@ -326,3 +326,11 @@ format failure, not dropped silently.
   pairs, both orders and the rule that a choice counts only when both orders agree are unchanged.
   Every judge, the DeepSeek judge included, is run again with the new limit, and only those runs are
   analysed.
+- _2026-12-27_ (17 of 81 mixed-lab sessions done): **the Critic reaches Gemini 3.8 Flash through
+  OpenRouter.** The Gemini API free tier allowed about seven sessions on one day and none on the next,
+  so it cannot finish the run. The Critic (and the Gemini judge) now use Gemini 3.8 Flash through
+  OpenRouter with prepaid credit (profile `gemini38_flash_openrouter`), routed only to Google's own
+  servers (Vertex AI first, Google AI Studio if Vertex is unavailable), with the same model, model
+  name, prompts, temperature, output limit and low thinking level (`reasoning.effort: low`). The 17
+  sessions already done are kept: the platform is recorded in every trace header, and the model is
+  the same. Cap $4.50. Nothing else changes.
