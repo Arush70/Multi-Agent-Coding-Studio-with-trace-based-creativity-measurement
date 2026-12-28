@@ -334,3 +334,26 @@ format failure, not dropped silently.
   name, prompts, temperature, output limit and low thinking level (`reasoning.effort: low`). The 17
   sessions already done are kept: the platform is recorded in every trace header, and the model is
   the same. Cap $4.50. Nothing else changes.
+- _2026-12-28_ (after all registered runs and analyses were complete, and after an internal
+  referee-style review of the results): **three more tutor seeds on the four hosted models.** The
+  matched family comparison uses m, the smallest number of solutions any condition has for a task. With
+  three seeds the hosted tutor gives m = 3, so the comparison sits near its ceiling. Condition C is run
+  again with seeds 4 to 6 on all 27 tasks for Claude Fable 5.2 (`fable52`), GPT-6.2 Sol
+  (`gpt62_sol_free`), Gemini 3.8 Flash and DeepSeek V4.1 Flash with thinking off (`deepseek_v41_flash`),
+  so that the hosted tutor has six seeds like the open models. Gemini 3.8 Flash is reached through
+  OpenRouter (`gemini38_flash_openrouter`, Google servers only, low thinking level) because the Vertex
+  AI project used for its first three seeds is closed; the model, model name, prompts, temperature and
+  output limit are unchanged and the platform is recorded in every trace header. Expected cost about
+  $15. The results are reported as an addition made after the data were seen, beside the registered
+  three-seed results.
+- _2026-12-28_ (same review, with the registered results already seen): **corrected measures,
+  reported beside the registered ones.** The review found that (i) revisions were counted as new
+  solutions, (ii) AST features were standardised within each session, so two programs differing in a
+  few counts were split into separate families, (iii) the line count made longer code look different,
+  and (iv) most reference sets are largely duplicates after normalisation, so the novelty percentile
+  mostly marks answers that differ from the modal one. The corrected analysis
+  (`scripts/reanalysis_v3.py`) counts one solution per proposal, drops the line count and log-transforms
+  counts, fixes the scaling once per task, sweeps the clustering threshold (2, 3, 4, 6) with a null
+  check on each model's ordinary output, scores novelty against the unique reference solutions, and
+  adds correct families per 1,000 tokens as the test of the compute claim. Because these changes were
+  made after the results were seen, the paper reports both the registered and the corrected measures.
