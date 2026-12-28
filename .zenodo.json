@@ -1,0 +1,14 @@
+{
+  "title": "Multi-Agent Coding Studio with trace-based creativity measurement (MACS)",
+  "upload_type": "software",
+  "description": "Code, prompts, pre-registrations and analysis scripts for the paper \"Asking language models to differ restores the exploration that single answers lose in code generation\" (Vishwakarma, Oyelere, Kadams). The session traces and results are archived separately on Zenodo (doi:10.5281/zenodo.25705346). Every statistic in the paper can be recomputed from them on an ordinary computer without running any model.",
+  "creators": [
+    {"name": "Vishwakarma, Arush Kumar", "affiliation": "University of Exeter"},
+    {"name": "Oyelere, Solomon Sunday", "affiliation": "University of Exeter"},
+    {"name": "Kadams, Adaiti Allen", "affiliation": "University of Eastern Finland"}
+  ],
+  "license": "MIT",
+  "related_identifiers": [
+    {"identifier": "10.5281/zenodo.25705346", "relation": "isSupplementedBy", "resource_type": "dataset"}
+  ]
+}

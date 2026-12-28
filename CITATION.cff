@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software or data, please cite it as below."
+title: "Multi-Agent Coding Studio with trace-based creativity measurement (MACS)"
+version: v2.0-paper
+doi: 10.5281/zenodo.25704881
+license: MIT
+repository-code: "https://github.com/Arush70/Multi-Agent-Coding-Studio-with-trace-based-creativity-measurement"
+authors:
+  - family-names: Vishwakarma
+    given-names: Arush Kumar
+    affiliation: University of Exeter
+  - family-names: Oyelere
+    given-names: Solomon Sunday
+    affiliation: University of Exeter
+  - family-names: Kadams
+    given-names: Adaiti Allen
+    affiliation: University of Eastern Finland
+references:
+  - type: dataset
+    title: "MACS paper data: traces and results"
+    doi: 10.5281/zenodo.25705346
+    authors:
+      - family-names: Vishwakarma
+        given-names: Arush Kumar
+      - family-names: Oyelere
+        given-names: Solomon Sunday
+      - family-names: Kadams
+        given-names: Adaiti Allen

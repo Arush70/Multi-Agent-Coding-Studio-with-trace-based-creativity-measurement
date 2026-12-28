@@ -7,6 +7,27 @@ trace for novelty, diversity and correctness. Builds on
 [ASTRA](https://github.com/solex2006/ASTRA-social-multi-agent-tutor) (Oyelere, 2026; MIT)
 and its [synthetic benchmark](https://doi.org/10.5281/zenodo.18114909) (CC-BY).
 
+## Paper version (v2.0)
+
+This repository also holds the code for the paper *Asking language models to differ restores
+the exploration that single answers lose in code generation* (Vishwakarma, Oyelere, Kadams;
+submitted to Nature Machine Intelligence). It covers 14,853 sessions on 12 models from seven
+developers, the mixed-lab studio and the AI-judge study.
+
+| What | Where |
+|---|---|
+| Code at the paper version | tag `v2.0-paper`, [doi:10.5281/zenodo.25704881](https://doi.org/10.5281/zenodo.25704881) |
+| Traces, reference sets and results | [doi:10.5281/zenodo.25705346](https://doi.org/10.5281/zenodo.25705346) (`macs_paper_data_v2.0.zip`, 102 MB) |
+| Pre-registration and amendments | `docs/PUBLISHING_PREREG.md` |
+| Dissertation version | tag `dissertation-submission-v1.0`, [doi:10.5281/zenodo.25324773](https://doi.org/10.5281/zenodo.25324773) |
+
+To recompute the paper's statistics, clone the repository at `v2.0-paper`, unzip
+`macs_paper_data_v2.0.zip` into its root folder, and follow the tutorial below from Step 5.
+No model is run. `scripts/make_data_bundle.py` rebuilds that zip from a local copy.
+
+The tutorial below was written for the dissertation package, which is larger because it also
+holds the response cache.
+
 ## Prerequisites and requirements
 
 **To look at the results and rescore them** (no GPU, no model server, no internet after setup):
@@ -190,7 +211,7 @@ the exact compute time of every run is in `docs/COMPUTE_TIME.md`.
 | `macs/facilitator.py` | Convergence detection and four interventions | done |
 | `macs/orchestrator.py` | Session loop for cells A, B, C, D, D- | done |
 | `tasks/` | The task bank: `tier1/`, `tier2/` and `tier3/` | done |
-| `data/` | Traces, reference sets, response cache and results (all in the submission package; only results are in git) | done |
+| `data/` | Traces, reference sets, response cache and results (traces and reference sets are on Zenodo, see above; only results are in git) | done |
 | `docs/` | Pre-registration, project notes, development log, compute time | done |
 
 ## Setup for new runs with the models
