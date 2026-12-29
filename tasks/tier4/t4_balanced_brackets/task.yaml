@@ -1,0 +1,34 @@
+# Confirmation task (round 2, R2). Authored for the confirmation study and registered on 2026-12-29
+# before any model was run on it. known_families are BLIND LABELS written before any model output;
+# do not edit them to match results. Held-out tests are seen only by the scorer.
+id: t4_balanced_brackets
+tier: 4
+task_set: confirm
+source: authored
+citation: "Authored for the confirmation study (registered 2026-12-29)"
+title: Balanced brackets
+entry_point: is_balanced
+prompt: |
+  def is_balanced(s: str) -> bool:
+      """Return True if every bracket in s, of the kinds (), [] and {}, is closed in the right order.
+      Other characters are ignored.
+      >>> is_balanced("([]{})")
+      True
+      """
+
+  Complete the function `is_balanced`.
+known_families:
+  - stack                   # push opening brackets and pop on matching closers
+  - repeated_pair_removal   # delete adjacent pairs such as "()" until none are left
+  - recursive_descent       # a recursive parser that matches one bracket group at a time
+public_tests:
+  - "assert is_balanced(\"\") is True"
+heldout_tests:
+  - "assert is_balanced(\"([]{})\") is True"
+  - "assert is_balanced(\"([)]\") is False"
+  - "assert is_balanced(\"((\") is False"
+  - "assert is_balanced(\"a(b)c[d]\") is True"
+  - "assert is_balanced(\"}{\") is False"
+  - "assert is_balanced(\"{[()()]}\") is True"
+  - "assert is_balanced(\")\") is False"
+scoring: tests

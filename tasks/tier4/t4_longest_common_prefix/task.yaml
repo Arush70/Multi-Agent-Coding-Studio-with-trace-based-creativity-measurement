@@ -1,0 +1,35 @@
+# Confirmation task (round 2, R2). Authored for the confirmation study and registered on 2026-12-29
+# before any model was run on it. known_families are BLIND LABELS written before any model output;
+# do not edit them to match results. Held-out tests are seen only by the scorer.
+id: t4_longest_common_prefix
+tier: 4
+task_set: confirm
+source: authored
+citation: "Authored for the confirmation study (registered 2026-12-29)"
+title: Longest common prefix
+entry_point: longest_common_prefix
+prompt: |
+  from typing import List
+
+  def longest_common_prefix(strs: List[str]) -> str:
+      """Return the longest string that is a prefix of every string in strs ("" if strs is empty).
+      >>> longest_common_prefix(["flower", "flow", "flight"])
+      'fl'
+      """
+
+  Complete the function `longest_common_prefix`.
+known_families:
+  - vertical_scan           # compare the characters at each position across all strings
+  - horizontal_reduce       # shrink a running prefix against each string in turn
+  - sort_ends               # sort the strings, or take min and max, and compare only the two ends
+  - binary_search_length    # binary search on the prefix length
+public_tests:
+  - "assert longest_common_prefix([\"a\"]) == \"a\""
+heldout_tests:
+  - "assert longest_common_prefix([\"flower\", \"flow\", \"flight\"]) == \"fl\""
+  - "assert longest_common_prefix([\"dog\", \"racecar\", \"car\"]) == \"\""
+  - "assert longest_common_prefix([]) == \"\""
+  - "assert longest_common_prefix([\"abc\", \"abc\"]) == \"abc\""
+  - "assert longest_common_prefix([\"\", \"abc\"]) == \"\""
+  - "assert longest_common_prefix([\"prefix\", \"pre\", \"prepare\"]) == \"pre\""
+scoring: tests

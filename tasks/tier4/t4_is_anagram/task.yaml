@@ -1,0 +1,32 @@
+# Confirmation task (round 2, R2). Authored for the confirmation study and registered on 2026-12-29
+# before any model was run on it. known_families are BLIND LABELS written before any model output;
+# do not edit them to match results. Held-out tests are seen only by the scorer.
+id: t4_is_anagram
+tier: 4
+task_set: confirm
+source: authored
+citation: "Authored for the confirmation study (registered 2026-12-29)"
+title: Anagram test
+entry_point: is_anagram
+prompt: |
+  def is_anagram(a: str, b: str) -> bool:
+      """Return True if b is a rearrangement of the characters of a (case-sensitive).
+      >>> is_anagram("listen", "silent")
+      True
+      """
+
+  Complete the function `is_anagram`.
+known_families:
+  - sort_compare            # sort both strings and compare
+  - count_compare           # count characters with a dictionary or Counter and compare the counts
+  - remove_one_by_one       # remove each character of a from a copy of b, failing if it is missing
+public_tests:
+  - "assert is_anagram(\"\", \"\") is True"
+heldout_tests:
+  - "assert is_anagram(\"listen\", \"silent\") is True"
+  - "assert is_anagram(\"rat\", \"car\") is False"
+  - "assert is_anagram(\"aab\", \"abb\") is False"
+  - "assert is_anagram(\"Abc\", \"cba\") is False"
+  - "assert is_anagram(\"aabbcc\", \"abcabc\") is True"
+  - "assert is_anagram(\"abc\", \"abcd\") is False"
+scoring: tests

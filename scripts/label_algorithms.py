@@ -7,6 +7,9 @@ No human data is used.
     python scripts/label_algorithms.py run deepseek_v41_flash --workers 8           # every item
     python scripts/label_algorithms.py run gemini38_flash_openrouter --subset check  # benchmark + sample
     python scripts/label_algorithms.py run gpt62_sol_free --subset check
+    python scripts/label_algorithms.py run deepseek_v41_flash --normalised          # round 2, R4
+    python scripts/label_algorithms.py run gemini38_flash_openrouter --subset all   # round 2, R6
+    python scripts/label_algorithms.py run deepseek_v41_flash --subset hard         # round 2, R3
 
 Items: data/publishing/algorithm_items.jsonl.gz (built from the traces; one line per distinct normalised
 solution per task, plus the 224 benchmark items with known labels). Labels go to
@@ -62,9 +65,18 @@ def cmd_run(a):
     import gzip
     items = [json.loads(l) for l in gzip.open(ITEMS, 'rt', encoding='utf-8')]
     if a.subset == 'check':
-        items = [i for i in items if i.get('bench') or i.get('check_sample')]
+        items = [i for i in items if i.get('bench') or i.get('check_sample') or i.get('hard')]
+    elif a.subset == 'hard':
+        items = [i for i in items if i.get('bench') or i.get('hard')]
+    elif a.subset == 'confirm':
+        items = [i for i in items if i.get('confirm')]
+    if a.normalised:   # R4: label the code with comments, docstrings and names removed
+        from macs.metrics.represent import normalise
+        for i in items:
+            try: i['code'] = normalise(i['code'])
+            except Exception: pass
     OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f'{a.profile}.jsonl'
+    path = OUT / (f'{a.profile}_normalised.jsonl' if a.normalised else f'{a.profile}.jsonl')
     done = set()
     if path.exists():
         for l in open(path, encoding='utf-8'):
@@ -100,7 +112,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     r = sub.add_parser('run'); r.add_argument('profile'); r.add_argument('--workers', type=int, default=8)
-    r.add_argument('--subset', choices=['all', 'check'], default='all'); r.add_argument('--max-tokens', type=int, default=1024)
+    r.add_argument('--subset', choices=['all', 'check', 'hard', 'confirm'], default='all')
+    r.add_argument('--normalised', action='store_true', help='label normalised code (no comments, docstrings or names)'); r.add_argument('--max-tokens', type=int, default=1024)
     a = ap.parse_args()
     if a.cmd == 'run': cmd_run(a)
 

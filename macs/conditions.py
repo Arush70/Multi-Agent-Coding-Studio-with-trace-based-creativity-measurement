@@ -39,6 +39,9 @@ class Condition:
     solver: str                 # "tutor" | "studio" | "sampling" | "single_prompt"
     facilitator: bool = False   # Facilitator switched on (studio only)
     scaffold: bool = True       # studio Innovator sees earlier strategies and is told to differ
+    history_only: bool = False  # neutral Innovator that sees earlier strategies, not told to differ (E_hist)
+    prompt_variant: str = ""    # single-prompt variant from roles.yaml (P_same: not told to differ)
+    fac_schedule: str = "convergence"  # when the Facilitator intervenes: convergence | random | fixed3 | always
     description: str = ""
 
     @property
@@ -64,6 +67,18 @@ CONDITIONS: dict[str, Condition] = {c.name: c for c in [
     Condition("S", 6, "sampling", description="6 learners + Tutor sampled to the studio's token budget"),
     Condition("P", 6, "single_prompt", description="6 learners + one prompt for K different approaches"),
     Condition("C4", 4, "tutor", description="4 learners + Tutor (learner curve)"),
+    # confirmation study (registered 2026-12-29): separate memory from the instruction to differ
+    Condition("E_hist", 6, "studio", facilitator=False, scaffold=False, history_only=True,
+              description="6 learners + Studio, Innovator sees earlier strategies, not told to differ, Facilitator OFF"),
+    Condition("P_same", 6, "single_prompt", prompt_variant="single_prompt_same",
+              description="6 learners + one prompt for K approaches, not told to differ"),
+    # confirmation study: does detecting convergence matter, or only the extra instruction? (neutral studio)
+    Condition("E_rand", 6, "studio", facilitator=True, scaffold=False, fac_schedule="random",
+              description="6 learners + neutral Studio, Facilitator intervenes at random at the main-study rate"),
+    Condition("E_fixed", 6, "studio", facilitator=True, scaffold=False, fac_schedule="fixed3",
+              description="6 learners + neutral Studio, Facilitator intervenes once, after the third proposal"),
+    Condition("E_always", 6, "studio", facilitator=True, scaffold=False, fac_schedule="always",
+              description="6 learners + neutral Studio, Facilitator intervenes after every proposal from the third"),
     Condition("D4", 4, "studio", facilitator=True, description="4 learners + Studio, Facilitator ON (learner curve)"),
 ]}
 

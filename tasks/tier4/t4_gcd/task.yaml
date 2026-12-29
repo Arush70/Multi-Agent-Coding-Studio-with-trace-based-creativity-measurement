@@ -1,0 +1,34 @@
+# Confirmation task (round 2, R2). Authored for the confirmation study and registered on 2026-12-29
+# before any model was run on it. known_families are BLIND LABELS written before any model output;
+# do not edit them to match results. Held-out tests are seen only by the scorer.
+id: t4_gcd
+tier: 4
+task_set: confirm
+source: authored
+citation: "Authored for the confirmation study (registered 2026-12-29)"
+title: Greatest common divisor
+entry_point: gcd
+prompt: |
+  def gcd(a: int, b: int) -> int:
+      """Return the greatest common divisor of two non-negative integers, not both zero.
+      >>> gcd(12, 18)
+      6
+      """
+
+  Complete the function `gcd` without using math.gcd.
+known_families:
+  - euclid_modulo           # Euclid with remainders, a, b = b, a % b, iterative or recursive
+  - euclid_subtraction      # Euclid by repeated subtraction of the smaller from the larger
+  - binary_gcd              # Stein's binary algorithm with shifts and halving
+  - divisor_search          # search candidate divisors downward from min(a, b), or compare divisor sets
+public_tests:
+  - "assert gcd(12, 18) == 6"
+heldout_tests:
+  - "assert gcd(0, 5) == 5"
+  - "assert gcd(7, 0) == 7"
+  - "assert gcd(17, 13) == 1"
+  - "assert gcd(48, 180) == 12"
+  - "assert gcd(1071, 462) == 21"
+  - "assert gcd(1, 1) == 1"
+  - "assert gcd(1000000, 250) == 250"
+scoring: tests

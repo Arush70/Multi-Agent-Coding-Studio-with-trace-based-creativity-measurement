@@ -1,0 +1,35 @@
+# Confirmation task (round 2, R2). Authored for the confirmation study and registered on 2026-12-29
+# before any model was run on it. known_families are BLIND LABELS written before any model output;
+# do not edit them to match results. Held-out tests are seen only by the scorer.
+id: t4_two_sum
+tier: 4
+task_set: confirm
+source: authored
+citation: "Authored for the confirmation study (registered 2026-12-29)"
+title: Two sum (indices)
+entry_point: two_sum
+prompt: |
+  from typing import List, Tuple
+
+  def two_sum(nums: List[int], target: int) -> Tuple[int, int]:
+      """Return indices (i, j), i < j, with nums[i] + nums[j] == target. Exactly one answer exists.
+      >>> two_sum([2, 7, 11, 15], 9)
+      (0, 1)
+      """
+
+  Complete the function `two_sum`.
+known_families:
+  - brute_pairs             # check every pair of indices
+  - hash_map                # one or two passes with a dictionary from value to index
+  - sort_two_pointer        # sort values with their indices, then move two pointers inward
+  - sort_binary_search      # sort, then binary search for each complement
+public_tests:
+  - "assert two_sum([1, 2], 3) == (0, 1)"
+heldout_tests:
+  - "assert two_sum([2, 7, 11, 15], 9) == (0, 1)"
+  - "assert two_sum([3, 2, 4], 6) == (1, 2)"
+  - "assert two_sum([3, 3], 6) == (0, 1)"
+  - "assert two_sum([-1, -2, -3, -4, -5], -8) == (2, 4)"
+  - "assert two_sum([0, 4, 3, 0], 0) == (0, 3)"
+  - "assert two_sum([5, 75, 25], 100) == (1, 2)"
+scoring: tests

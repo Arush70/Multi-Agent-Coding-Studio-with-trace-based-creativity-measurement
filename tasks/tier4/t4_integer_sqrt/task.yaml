@@ -1,0 +1,34 @@
+# Confirmation task (round 2, R2). Authored for the confirmation study and registered on 2026-12-29
+# before any model was run on it. known_families are BLIND LABELS written before any model output;
+# do not edit them to match results. Held-out tests are seen only by the scorer.
+id: t4_integer_sqrt
+tier: 4
+task_set: confirm
+source: authored
+citation: "Authored for the confirmation study (registered 2026-12-29)"
+title: Integer square root
+entry_point: integer_sqrt
+prompt: |
+  def integer_sqrt(n: int) -> int:
+      """Return the largest integer r with r * r <= n, for n >= 0, without math.isqrt.
+      >>> integer_sqrt(17)
+      4
+      """
+
+  Complete the function `integer_sqrt`.
+known_families:
+  - linear_search           # increase r one step at a time
+  - binary_search           # binary search on r
+  - newton_iteration        # Newton's (Heron's) method on integers
+  - float_sqrt_correction   # floating-point square root, then correct by plus or minus one
+public_tests:
+  - "assert integer_sqrt(0) == 0"
+heldout_tests:
+  - "assert integer_sqrt(17) == 4"
+  - "assert integer_sqrt(16) == 4"
+  - "assert integer_sqrt(1) == 1"
+  - "assert integer_sqrt(2) == 1"
+  - "assert integer_sqrt(10**12) == 10**6"
+  - "assert integer_sqrt(10**12 - 1) == 10**6 - 1"
+  - "assert integer_sqrt(99) == 9"
+scoring: tests

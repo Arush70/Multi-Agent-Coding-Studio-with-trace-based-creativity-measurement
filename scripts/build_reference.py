@@ -55,9 +55,11 @@ def resolve_tasks(spec: str) -> list:
     bank and the contamination check); open problems for the search study are chosen with 'open'
     or by id."""
     if spec in ("all", "tier1", "tier2", "tier3"):
-        return [t for t in load_bank(tier=None if spec == "all" else int(spec[-1])) if t.task_set != "open_problem"]
-    if spec in ("main", "contamination", "open"):
-        want = {"main": "main", "contamination": "contamination_check", "open": "open_problem"}[spec]
+        return [t for t in load_bank(tier=None if spec == "all" else int(spec[-1]))
+                if t.task_set not in ("open_problem", "confirm")]
+    if spec in ("main", "contamination", "open", "confirm"):
+        want = {"main": "main", "contamination": "contamination_check", "open": "open_problem",
+                "confirm": "confirm"}[spec]
         return [t for t in load_bank() if t.task_set == want]
     if "," not in spec and _is_dir(spec):
         return [load_task(spec)]

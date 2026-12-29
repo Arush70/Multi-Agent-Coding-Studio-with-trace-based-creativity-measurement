@@ -44,6 +44,7 @@ PERSONAS = yaml.safe_load((Path(__file__).parent / "prompts" / "personas.yaml").
 # stamped into every trace header; the analysis skips traces from older versions by default
 # (scripts/analyze.py --include-old keeps them). History of changes: docs/DEV_LOG.md.
 ORCHESTRATOR_VERSION = "0.4.0"
+FAC_RANDOM_P = 0.347   # confirmation study (E_rand): main-study neutral studio, 0.694 interventions over 2 slots
 # Oldest version whose traces are still comparable. 0.4.0 moved the second learner level from 2
 # to 6 (plus 4 for the curve) and requires an 8192-token server context (the 4096 context cut
 # some Critic prompts short), so every earlier trace is archived (scripts/archive_traces.py).
@@ -258,9 +259,11 @@ def run_session(task: Task, cfg: SessionConfig, client, out_dir: str | Path = "d
                       "sampling_token_target": SAMPLING_TOKEN_TARGET, "sampling_max": SAMPLING_MAX})
     if cfg.spec.solver == "single_prompt":
         extra["k_proposals"] = cfg.k_proposals
+        extra["prompt_variant"] = cfg.spec.prompt_variant or "single_prompt"
     if cfg.is_studio:
         tau, tau_source = cfg.resolve_tau(task)
-        extra.update({"facilitator_enabled": cfg.facilitator_enabled, "scaffold": cfg.scaffold, "tau": float(tau),
+        extra.update({"facilitator_enabled": cfg.facilitator_enabled, "scaffold": cfg.scaffold,
+                      "history_only": cfg.spec.history_only, "tau": float(tau),
                       "tau_source": tau_source, "tau_rule": TAU_RULE,
                       "facilitator_representation": cfg.facilitator_representation, "k_proposals": cfg.k_proposals,
                       "convergence_window": CONVERGENCE_WINDOW})
@@ -367,7 +370,7 @@ def _run_single_prompt(task: Task, cfg: SessionConfig, client, tr: TraceWriter) 
     strongest single-agent competitor to the studio: it asks for diversity directly, with no team,
     no Facilitator and no critique."""
     learners = _run_learners(task, cfg, client, tr)
-    r = client.chat([{"role": "system", "content": PROMPTS["single_prompt"].format(k=cfg.k_proposals)},
+    r = client.chat([{"role": "system", "content": PROMPTS[cfg.spec.prompt_variant or "single_prompt"].format(k=cfg.k_proposals)},
                      {"role": "user", "content": task.agent_view + _learner_block(learners)}],
                     seed=cfg.seed + 600)
     parts = split_approaches(r.text)[:cfg.k_proposals]
@@ -404,6 +407,11 @@ def _run_studio(task: Task, cfg: SessionConfig, client, tr: TraceWriter, *, tau:
             prior = "\n".join(f"- {s}" for s in strategies) or "(none yet)"
             inn_user = task.agent_view + learner_ctx + f"\n\nStrategies proposed so far:\n{prior}"
             inn_prompt = PROMPTS["innovator"]
+        elif cfg.spec.history_only:
+            # E_hist: sees the list of earlier strategies but is not told to differ
+            prior = "\n".join(f"- {s}" for s in strategies) or "(none yet)"
+            inn_user = task.agent_view + learner_ctx + f"\n\nStrategies proposed so far:\n{prior}"
+            inn_prompt = PROMPTS["innovator_history"]
         else:
             # neutral Innovator (E, E_minus): no list of earlier strategies, no instruction to differ
             inn_user = task.agent_view + learner_ctx
@@ -438,6 +446,19 @@ def _run_studio(task: Task, cfg: SessionConfig, client, tr: TraceWriter, *, tau:
             fac.observe(emb)
             # no check after the last proposal: an instruction then could not change anything
             fire, metric = fac.should_intervene() if k < cfg.k_proposals - 1 else (False, None)
+            schedule = cfg.spec.fac_schedule
+            if schedule != "convergence" and cfg.facilitator_enabled:
+                eligible = k < cfg.k_proposals - 1 and len(embeddings) >= CONVERGENCE_WINDOW
+                if schedule == "always":
+                    fire = eligible
+                elif schedule == "fixed3":
+                    fire = eligible and len(embeddings) == CONVERGENCE_WINDOW
+                elif schedule == "random":   # per-slot rate of the main study's neutral studio (0.69 per session, 2 slots)
+                    import random as _random
+                    fire = eligible and _random.Random(cfg.seed * 1000 + k).random() < FAC_RANDOM_P
+                metric = fac.window_metric() if metric is None else metric
+                if metric is None:
+                    metric = float("nan")
             if fire:
                 # name what the proposals converged on, so the instruction is specific
                 recent = codes[-CONVERGENCE_WINDOW:]
@@ -448,7 +469,9 @@ def _run_studio(task: Task, cfg: SessionConfig, client, tr: TraceWriter, *, tau:
                 )
                 tr.log("facilitator", "intervention", intervention_type=kind,
                        trigger_metric=float(metric), threshold=float(fac.tau),
-                       content=f"convergence detected (window mean {metric:.3f} < tau {fac.tau:.3f}); "
+                       content=(f"scheduled intervention ({schedule}); " if schedule != "convergence" else
+                                f"convergence detected (window mean {metric:.3f} < tau {fac.tau:.3f}); ")
+                               + 
                                f"tau_source={tau_source}; instruction: "
                                + PROMPTS[f"facilitator_{kind}"].format(**args).strip())
                 pending = PROMPTS[f"facilitator_{kind}"].format(**args)

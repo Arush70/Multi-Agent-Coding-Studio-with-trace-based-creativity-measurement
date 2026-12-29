@@ -1,0 +1,34 @@
+# Confirmation task (round 2, R2). Authored for the confirmation study and registered on 2026-12-29
+# before any model was run on it. known_families are BLIND LABELS written before any model output;
+# do not edit them to match results. Held-out tests are seen only by the scorer.
+id: t4_majority_element
+tier: 4
+task_set: confirm
+source: authored
+citation: "Authored for the confirmation study (registered 2026-12-29)"
+title: Majority element
+entry_point: majority_element
+prompt: |
+  from typing import List
+
+  def majority_element(nums: List[int]) -> int:
+      """Return the element that appears more than len(nums) // 2 times. One always exists.
+      >>> majority_element([2, 2, 1, 1, 1, 2, 2])
+      2
+      """
+
+  Complete the function `majority_element`.
+known_families:
+  - hash_count              # count occurrences with a dictionary or Counter
+  - sort_middle             # sort and take the middle element
+  - boyer_moore             # Boyer-Moore majority vote with one candidate and a counter
+  - divide_and_conquer      # find the majority of each half and compare
+public_tests:
+  - "assert majority_element([1]) == 1"
+heldout_tests:
+  - "assert majority_element([2, 2, 1, 1, 1, 2, 2]) == 2"
+  - "assert majority_element([3, 2, 3]) == 3"
+  - "assert majority_element([5, 5, 5, 1, 2]) == 5"
+  - "assert majority_element([-1, -1, 0]) == -1"
+  - "assert majority_element([7] * 50 + [1] * 49) == 7"
+scoring: tests
