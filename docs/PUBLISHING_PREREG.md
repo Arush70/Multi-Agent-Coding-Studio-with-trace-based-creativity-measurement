@@ -357,3 +357,16 @@ format failure, not dropped silently.
   check on each model's ordinary output, scores novelty against the unique reference solutions, and
   adds correct families per 1,000 tokens as the test of the compute claim. Because these changes were
   made after the results were seen, the paper reports both the registered and the corrected measures.
+- _2026-12-28_ (same review, results seen): **algorithm-family labels.** On a controlled benchmark of
+  56 hand-written, tested implementations of 8 tasks (2 to 4 pre-registered families each) and three
+  automatic meaning-preserving rewrites of each (`bench/solutions.py`, `scripts/rewrite_benchmark.py`),
+  the registered AST family measure never kept a solution and its rewrite together and reached an
+  adjusted Rand index of 0.28 against the known families; the corrected measure reached at most 0.42.
+  The AST measure therefore counts structural variants, not algorithms. As an added outcome, every
+  distinct solution (28,565 across all models and tasks) is assigned by an AI labeller to one of its
+  task's pre-registered `known_families` (written before any model output) or to "none of these"
+  (`scripts/label_algorithms.py`): DeepSeek V4.1 Flash with thinking off labels every item; Gemini
+  3.8 Flash and GPT-6.2 Sol label the 224 benchmark items and a random sample of 1,500 for agreement.
+  Each labeller's accuracy on the benchmark is reported, and the same model families are also
+  subjects of the study, which is disclosed. Algorithm families per session and at matched m are then
+  computed from these labels. Expected cost about $10.

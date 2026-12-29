@@ -167,7 +167,13 @@ def analyse(name, tidx, out_dir):
     return res
 
 if __name__ == '__main__':
-    out = ROOT / 'data/results/reanalysis_v3'; out.mkdir(parents=True, exist_ok=True)
+    out = ROOT / 'data/results/reanalysis_v3'
+    if '--seeds6' in sys.argv:   # hosted tutor with seeds 1-6 (amendment 2026-12-28)
+        sys.argv.remove('--seeds6')
+        out = ROOT / 'data/results/reanalysis_v3_seeds6'
+        for k in ['claude-fable-5-2', 'gpt-6.2-sol', 'gemini-3.8-flash', 'deepseek-v4.1-flash']:
+            MODELS[k] = (MODELS[k][0].replace('summary.json', 'summary_seeds1-6.json'), MODELS[k][1])
+    out.mkdir(parents=True, exist_ok=True)
     tidx = trace_index()
     names = sys.argv[1:] or list(MODELS)
     for n in names:

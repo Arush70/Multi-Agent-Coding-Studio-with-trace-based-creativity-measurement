@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 from scipy import stats
 ROOT = Path(__file__).resolve().parents[1]
-D = ROOT / 'data/results/reanalysis_v3'
+import os
+D = ROOT / os.environ.get('V3_DIR', 'data/results/reanalysis_v3')
 CON = [('D', 'C'), ('D', 'S'), ('D', 'P'), ('E', 'E_minus')]
 rng = np.random.default_rng(1)
 
