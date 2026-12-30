@@ -2,7 +2,7 @@
  "share_percent_studio_more_diverse": {
   "label": {
    "all": 23.181334814172143,
-   "five": 19.829384531590414,
+   "five": 26.81232103952692,
    "claude-fable-5-2": 0.0,
    "deepseek-v4.1-flash": 28.47222222222222,
    "gemini-3.8-flash": 15.74074074074074,
@@ -17,7 +17,7 @@
   },
   "ngram": {
    "all": 64.89329499616352,
-   "five": 62.65291394335511,
+   "five": 71.7500700280112,
    "claude-fable-5-2": 100.0,
    "deepseek-v4.1-flash": 74.7685185185185,
    "gemini-3.8-flash": 96.29629629629628,
@@ -32,7 +32,7 @@
   },
   "text": {
    "all": 65.10946923285624,
-   "five": 62.01702069716775,
+   "five": 71.38904450669156,
    "claude-fable-5-2": 95.0,
    "deepseek-v4.1-flash": 72.68518518518518,
    "gemini-3.8-flash": 92.5925925925926,
@@ -47,7 +47,7 @@
   },
   "clone": {
    "all": 44.187720345554276,
-   "five": 38.92027505446623,
+   "five": 47.349673202614376,
    "claude-fable-5-2": 52.77777777777778,
    "deepseek-v4.1-flash": 50.0,
    "gemini-3.8-flash": 62.03703703703704,
@@ -62,7 +62,7 @@
   },
   "ast": {
    "all": 60.963951631809884,
-   "five": 56.875272331154676,
+   "five": 64.28969032057267,
    "claude-fable-5-2": 88.33333333333334,
    "deepseek-v4.1-flash": 64.81481481481481,
    "gemini-3.8-flash": 79.16666666666666,
@@ -74,158 +74,113 @@
    "qwen3.5_122b": 38.91203703703703,
    "qwen3.5_27b": 58.217592592592595,
    "qwen3.5_9b": 54.021739130434796
+  },
+  "surface_average": {
+   "all": 58.788609051595984,
+   "five": 63.69461951447245,
+   "claude-fable-5-2": 84.02777777777777,
+   "deepseek-v4.1-flash": 65.56712962962962,
+   "gemini-3.8-flash": 82.52314814814814,
+   "gemma3_12b": 12.356770833333334,
+   "gemma4_31b": 33.25617283950617,
+   "gpt-6.2-sol": 84.46969696969697,
+   "gpt-oss_120b": 61.6625816993464,
+   "llama3.1_8b": 74.39153439153439,
+   "qwen3.5_122b": 34.3287037037037,
+   "qwen3.5_27b": 53.472222222222214,
+   "qwen3.5_9b": 60.61896135265701
   }
  },
  "power": {
-  "four models, effect x1, 40 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.964,
-   "pilot_tasks": 16
-  },
-  "four models, effect x1, 60 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.995,
-   "pilot_tasks": 16
-  },
-  "four models, effect x1, 80 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 1.0,
-   "pilot_tasks": 16
-  },
-  "four models, effect x1, 100 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 1.0,
-   "pilot_tasks": 16
-  },
-  "four models, effect x1, 120 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 1.0,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.5, 40 tasks, 2 sessions": {
-   "interaction": 0.992,
-   "reversal": 0.331,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.5, 60 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.467,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.5, 80 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.595,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.5, 100 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.673,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.5, 120 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.736,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.25, 40 tasks, 2 sessions": {
-   "interaction": 0.567,
-   "reversal": 0.083,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.25, 60 tasks, 2 sessions": {
-   "interaction": 0.744,
-   "reversal": 0.13,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.25, 80 tasks, 2 sessions": {
-   "interaction": 0.854,
-   "reversal": 0.161,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.25, 100 tasks, 2 sessions": {
-   "interaction": 0.912,
-   "reversal": 0.211,
-   "pilot_tasks": 16
-  },
-  "four models, effect x0.25, 120 tasks, 2 sessions": {
-   "interaction": 0.963,
-   "reversal": 0.224,
-   "pilot_tasks": 16
-  },
   "five models, effect x1, 40 tasks, 2 sessions": {
    "interaction": 1.0,
-   "reversal": 0.999,
-   "pilot_tasks": 14
+   "reversal": 0.9985,
+   "tasks_kept": 39.5995,
+   "pilot_tasks": 24
   },
   "five models, effect x1, 60 tasks, 2 sessions": {
    "interaction": 1.0,
    "reversal": 1.0,
-   "pilot_tasks": 14
+   "tasks_kept": 59.4035,
+   "pilot_tasks": 24
   },
   "five models, effect x1, 80 tasks, 2 sessions": {
    "interaction": 1.0,
    "reversal": 1.0,
-   "pilot_tasks": 14
+   "tasks_kept": 79.1675,
+   "pilot_tasks": 24
   },
   "five models, effect x1, 100 tasks, 2 sessions": {
    "interaction": 1.0,
    "reversal": 1.0,
-   "pilot_tasks": 14
+   "tasks_kept": 98.981,
+   "pilot_tasks": 24
   },
   "five models, effect x1, 120 tasks, 2 sessions": {
    "interaction": 1.0,
    "reversal": 1.0,
-   "pilot_tasks": 14
+   "tasks_kept": 118.768,
+   "pilot_tasks": 24
   },
   "five models, effect x0.5, 40 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.546,
-   "pilot_tasks": 14
+   "interaction": 0.9785,
+   "reversal": 0.62,
+   "tasks_kept": 39.5995,
+   "pilot_tasks": 24
   },
   "five models, effect x0.5, 60 tasks, 2 sessions": {
-   "interaction": 1.0,
-   "reversal": 0.725,
-   "pilot_tasks": 14
+   "interaction": 0.9985,
+   "reversal": 0.8445,
+   "tasks_kept": 59.4035,
+   "pilot_tasks": 24
   },
   "five models, effect x0.5, 80 tasks, 2 sessions": {
    "interaction": 1.0,
-   "reversal": 0.833,
-   "pilot_tasks": 14
+   "reversal": 0.9235,
+   "tasks_kept": 79.1675,
+   "pilot_tasks": 24
   },
   "five models, effect x0.5, 100 tasks, 2 sessions": {
    "interaction": 1.0,
-   "reversal": 0.905,
-   "pilot_tasks": 14
+   "reversal": 0.969,
+   "tasks_kept": 98.981,
+   "pilot_tasks": 24
   },
   "five models, effect x0.5, 120 tasks, 2 sessions": {
    "interaction": 1.0,
-   "reversal": 0.939,
-   "pilot_tasks": 14
+   "reversal": 0.989,
+   "tasks_kept": 118.768,
+   "pilot_tasks": 24
   },
   "five models, effect x0.25, 40 tasks, 2 sessions": {
-   "interaction": 0.722,
-   "reversal": 0.13,
-   "pilot_tasks": 14
+   "interaction": 0.5125,
+   "reversal": 0.0855,
+   "tasks_kept": 39.5995,
+   "pilot_tasks": 24
   },
   "five models, effect x0.25, 60 tasks, 2 sessions": {
-   "interaction": 0.88,
-   "reversal": 0.224,
-   "pilot_tasks": 14
+   "interaction": 0.7015,
+   "reversal": 0.194,
+   "tasks_kept": 59.4035,
+   "pilot_tasks": 24
   },
   "five models, effect x0.25, 80 tasks, 2 sessions": {
-   "interaction": 0.956,
-   "reversal": 0.275,
-   "pilot_tasks": 14
+   "interaction": 0.8435,
+   "reversal": 0.2815,
+   "tasks_kept": 79.1675,
+   "pilot_tasks": 24
   },
   "five models, effect x0.25, 100 tasks, 2 sessions": {
-   "interaction": 0.981,
-   "reversal": 0.338,
-   "pilot_tasks": 14
+   "interaction": 0.908,
+   "reversal": 0.3845,
+   "tasks_kept": 98.981,
+   "pilot_tasks": 24
   },
   "five models, effect x0.25, 120 tasks, 2 sessions": {
-   "interaction": 0.995,
-   "reversal": 0.421,
-   "pilot_tasks": 14
+   "interaction": 0.938,
+   "reversal": 0.4655,
+   "tasks_kept": 118.768,
+   "pilot_tasks": 24
   }
  }
 }

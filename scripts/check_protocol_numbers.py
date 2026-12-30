@@ -169,6 +169,16 @@ def main(out_file):
     out["ngram_raw_diff"] = summarise(table(ngram_score, ngram_score, "diff", ALL))
     out["label_wins_five"] = summarise(table(L("one"), L("one"), "wins", FIVE))
     out["ngram_wins_five"] = summarise(table(ngram_score, ngram_score, "wins", FIVE))
+    # H3: average n-gram distance of a session's pairs, by whether the two solutions use the same algorithm
+    def pair_distance(same, leave_out):
+        def f(s):
+            v = [g for a, b, g in s["pairs"] if (a == b) == same and not (leave_out and "NONE" in (a, b))]
+            return float(np.mean(v)) if v else None
+        return f
+    for name, same in (("different", False), ("same", True)):
+        for tag, leave_out in (("unmatched_left_out", True), ("unmatched_included", False)):
+            f = pair_distance(same, leave_out)
+            out[f"h3_{name}_algorithm_{tag}"] = summarise(table(f, f, "diff", ALL))
     Path(out_file).write_text(json.dumps(out, indent=1), encoding="utf-8")
     for k, v in out.items():
         print(k, v if not isinstance(v, dict) else f"{v['estimate']:.3f} [{v['low']:.3f}, {v['high']:.3f}] models {v['models']} tasks {v['tasks']}")
